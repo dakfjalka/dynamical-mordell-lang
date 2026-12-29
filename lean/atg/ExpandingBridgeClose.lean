@@ -845,10 +845,11 @@ theorem expanding_rational_scheme_dml_of_sharpBridge (hsharp : SharpExpandingRat
     (R : DominantRationalSurfaceMap π)
     (L : Type) [Field L] (e : Sp L ⟶ Sp K) (x₀ : X) (pts : StepByStepOrbit R x₀)
     (P : ℕ → (Sp L ⟶ X)) (hP : ∀ n, P n ≫ π = e)
+    (horb : IsBaseChangeOrbit R e P)
     (hP_eq : ∀ n, P n (Classical.ofNonempty : Sp L) = pts.pts n)
     (Y_X : Set X) (hY_X : IsClosed Y_X) : DML.PeriodicTail (fun n => pts.pts n ∈ Y_X) :=
   expanding_rational_scheme_dml (expandingBridgeProperty_of_sharp hsharp)
-    π dim R L e x₀ pts P hP hP_eq Y_X hY_X
+    π dim R L e x₀ pts P hP horb hP_eq Y_X hY_X
 
 /-- **Theorem 1.3(2) (`λ < δ`, Regular Dominant Endomorphism Field & Scheme DML)** from
 `SharpExpandingRationalBridgeProperty`. -/

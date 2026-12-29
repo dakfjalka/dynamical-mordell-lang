@@ -845,6 +845,148 @@ end ReturnResidueClassBridge
 
 section RationalSurfaceMaps
 
+/-- `IsStepIterate fDom n x₀ x_n`: `x_n` is obtained from `x₀` by `n` step-by-step applications
+of `fDom : dom.toScheme ⟶ X` within `dom` (`main.tex`, lines 101–104, 119–124). -/
+def IsStepIterate {X : Scheme.{0}} {dom : X.Opens} (fDom : dom.toScheme ⟶ X) :
+    ℕ → X → X → Prop
+  | 0, x₀, x₁ => x₁ = x₀
+  | n + 1, x₀, x₂ => ∃ hx₀ : x₀ ∈ dom, IsStepIterate fDom n (fDom ⟨x₀, hx₀⟩) x₂
+
+/-- Base-changed morphism `pullback π_n e ⟶ pullback π e` induced by `p : X_n ⟶ X` over `Sp K`. -/
+def baseChangeHom {K L : Type} [Field K] [Field L] {X_n X : Scheme.{0}}
+    (π_n : X_n ⟶ Sp K) (π : X ⟶ Sp K) (p : X_n ⟶ X) (hp : p ≫ π = π_n) (e : Sp L ⟶ Sp K) :
+    (pullback π_n e : Scheme.{0}) ⟶ (pullback π e : Scheme.{0}) :=
+  pullback.lift (pullback.fst π_n e ≫ p) (pullback.snd π_n e)
+    (by rw [Category.assoc, hp, pullback.condition])
+
+theorem baseChangeHom_id {K L : Type} [Field K] [Field L] {X : Scheme.{0}}
+    (π : X ⟶ Sp K) (e : Sp L ⟶ Sp K) :
+    baseChangeHom π π (𝟙 X) (Category.id_comp π) e = 𝟙 (pullback π e : Scheme.{0}) := by
+  apply pullback.hom_ext <;> simp [baseChangeHom]
+
+theorem baseChangeHom_comp {K L : Type} [Field K] [Field L] {X₂ X₁ X : Scheme.{0}}
+    (π₂ : X₂ ⟶ Sp K) (π₁ : X₁ ⟶ Sp K) (π : X ⟶ Sp K)
+    (g : X₂ ⟶ X₁) (f : X₁ ⟶ X) (hg : g ≫ π₁ = π₂) (hf : f ≫ π = π₁) (e : Sp L ⟶ Sp K) :
+    baseChangeHom π₂ π (g ≫ f) (by rw [Category.assoc, hf, hg]) e =
+      baseChangeHom π₂ π₁ g hg e ≫ baseChangeHom π₁ π f hf e := by
+  apply pullback.hom_ext
+  · simp only [baseChangeHom, Category.assoc, pullback.lift_fst, pullback.lift_fst_assoc]
+  · simp only [baseChangeHom, Category.assoc, pullback.lift_snd]
+
+theorem baseChangeHom_morphismIterate {K L : Type} [Field K] [Field L] {X : Scheme.{0}}
+    (π : X ⟶ Sp K) (f : X ⟶ X) (hf : f ≫ π = π) (e : Sp L ⟶ Sp K) (n : ℕ) :
+    baseChangeHom π π (morphismIterate f n) (iterate_over f π hf n) e =
+      morphismIterate (Extension.baseMap π f hf e) n := by
+  induction n with
+  | zero => exact baseChangeHom_id π e
+  | succ n ih =>
+    have hcomp := baseChangeHom_comp π π π (morphismIterate f n) f (iterate_over f π hf n) hf e
+    exact hcomp.trans (by rw [ih]; rfl)
+
+/-- Geometric graph intersection degree `(p_n^* H · q_n^* H)` on a smooth projective geometrically
+integral resolution `(X_n, π_n, p_n, q_n)` (`main.tex`, lines 119–124). -/
+def graphIntersection {K : Type} [Field K] {X : Scheme.{0}} (π : X ⟶ Sp K)
+    [IsProjective π] [Smooth π]
+    {X_n : Scheme.{0}} (π_n : X_n ⟶ Sp K) [IsProjective π_n] [Smooth π_n]
+    [GeometricallyIntegral π_n]
+    (dim_n : topologicalKrullDim X_n = 2)
+    (p_n q_n : X_n ⟶ X) (hp_n : p_n ≫ π = π_n) (hq_n : q_n ≫ π = π_n)
+    (H : X.Line) : ℤ :=
+  have := IsProjective.isProper π
+  have := IsProjective.isProper π_n
+  let dim_geom : topologicalKrullDim (geom π_n) = 2 :=
+    (Extension.dimension π_n (geomBase K) (geomProj π_n) (geomπ π_n) (.of_hasPullback ..)).trans dim_n
+  have : AlgebraicGeometry.IsIntegral (geom π_n) :=
+    GeometricallyIntegral.isIntegral_of_subsingleton (geomπ π_n)
+  intersection (geomπ π_n) dim_geom
+    ((baseChangeHom π_n π p_n hp_n (geomBase K)).lineMap ((geomProj π).lineMap H))
+    ((baseChangeHom π_n π q_n hq_n (geomBase K)).lineMap ((geomProj π).lineMap H))
+
+/-- Unconditional: for an endomorphism `f : X ⟶ X`, the geometric graph intersection number
+`(p_n^* H · q_n^* H)` with `p_n = 𝟙 X`, `q_n = f^n` equals `iterateDegree` of `f` over
+`AlgebraicClosure K`. -/
+theorem graphIntersection_endomorphism_eq_iterateDegree {K : Type} [Field K]
+    {X : Scheme.{0}} (π : X ⟶ Sp K) [IsProjective π] [Smooth π] [GeometricallyIntegral π]
+    (dim : topologicalKrullDim X = 2) (f : X ⟶ X) (hf : f ≫ π = π)
+    (H : X.Line) (n : ℕ) :
+    graphIntersection π π dim (𝟙 X) (morphismIterate f n) (Category.id_comp π)
+      (iterate_over f π hf n) H =
+    iterateDegree (geomπ π) ((geom_dim_eq' π).trans dim)
+      (geomSelfMap π f hf) ((geomProj π).lineMap H) n := by
+  have := IsProjective.isProper π
+  have : AlgebraicGeometry.IsIntegral (geom π) :=
+    GeometricallyIntegral.isIntegral_of_subsingleton (geomπ π)
+  unfold graphIntersection iterateDegree
+  have h1 : baseChangeHom π π (𝟙 X) (Category.id_comp π) (geomBase K) = 𝟙 (geom π) :=
+    baseChangeHom_id π (geomBase K)
+  rw [h1, Scheme.Hom.id_lineMap, baseChangeHom_morphismIterate π f hf (geomBase K) n]
+  exact intersection_comm (geomπ π) ((geom_dim_eq' π).trans dim) _ _
+
+private theorem isProjective_morphismIterate_exp {X : Scheme.{0}} (f : X ⟶ X) [IsProjective f]
+    (n : ℕ) : IsProjective (morphismIterate f n) := by
+  induction n with
+  | zero => change IsProjective (𝟙 X); infer_instance
+  | succ n ih =>
+    have : IsProjective (morphismIterate f n) := ih
+    change IsProjective (morphismIterate f n ≫ f)
+    infer_instance
+
+private theorem isDominant_morphismIterate_exp {X : Scheme.{0}} (f : X ⟶ X) [IsDominant f]
+    (n : ℕ) : IsDominant (morphismIterate f n) := by
+  induction n with
+  | zero => change IsDominant (𝟙 X); infer_instance
+  | succ n ih =>
+    have : IsDominant (morphismIterate f n) := ih
+    change IsDominant (morphismIterate f n ≫ f)
+    infer_instance
+
+private theorem isStepIterate_ofEndomorphism_exp {X : Scheme.{0}} (f : X ⟶ X) (n : ℕ) (x : X) :
+    IsStepIterate ((⊤ : X.Opens).ι ≫ f) n x (morphismIterate f n x) := by
+  induction n generalizing x with
+  | zero => rfl
+  | succ n ih =>
+    refine ⟨trivial, ?_⟩
+    have h1 : ((⊤ : X.Opens).ι ≫ f) ⟨x, trivial⟩ = f x := rfl
+    have h2 : morphismIterate f (n + 1) x = morphismIterate f n (f x) := by
+      rw [iterate_apply, iterate_apply, Function.iterate_succ_apply]
+    rw [h1, h2]
+    exact ih (f x)
+
+/-- Smooth projective resolution `(X_n, π_n, p_n, q_n)` of the graph of the `n`-th step-by-step
+iterate of `fDom : dom.toScheme ⟶ X` (`main.tex`, lines 119–124). -/
+structure GraphResolution
+    {K : Type} [Field K] {X : Scheme.{0}} (π : X ⟶ Sp K)
+    {dom : X.Opens} (fDom : dom.toScheme ⟶ X) (n : ℕ) where
+  X_n : Scheme.{0}
+  [integral_n : AlgebraicGeometry.IsIntegral X_n]
+  π_n : X_n ⟶ Sp K
+  [projective_n : IsProjective π_n]
+  [smooth_n : Smooth π_n]
+  [geomIntegral_n : GeometricallyIntegral π_n]
+  dim_n : topologicalKrullDim X_n = 2
+  p_n : X_n ⟶ X
+  q_n : X_n ⟶ X
+  [projective_pn : IsProjective p_n]
+  [projective_qn : IsProjective q_n]
+  birat_pn : Birat p_n
+  [dominant_qn : IsDominant q_n]
+  p_over : p_n ≫ π = π_n
+  q_over : q_n ≫ π = π_n
+  iter_compat : ∀ x : X_n, IsStepIterate fDom n (p_n x) (q_n x)
+
+attribute [instance] GraphResolution.integral_n GraphResolution.projective_n
+  GraphResolution.smooth_n GraphResolution.geomIntegral_n
+  GraphResolution.projective_pn GraphResolution.projective_qn
+  GraphResolution.dominant_qn
+
+/-- The actual geometric graph intersection number `(p_n^* H · q_n^* H)` on `GraphResolution`. -/
+def GraphResolution.intersectionDegree
+    {K : Type} [Field K] {X : Scheme.{0}} [AlgebraicGeometry.IsIntegral X]
+    {π : X ⟶ Sp K} [IsProjective π] [Smooth π]
+    {dom : X.Opens} {fDom : dom.toScheme ⟶ X} {n : ℕ}
+    (G : GraphResolution π fDom n) (H : X.Line) : ℤ :=
+  graphIntersection π G.π_n G.dim_n G.p_n G.q_n G.p_over G.q_over H
+
 /-- A **dominant rational self-map** of a smooth projective integral surface `π : X ⟶ Sp K`
 over a characteristic-zero field `K` (`main.tex`, lines 101–104, 117–138, 2273–2290):
 - `dom : X.Opens` is a dense open domain of definition (`(dom : Set X).Nonempty`) with regular
@@ -880,9 +1022,11 @@ structure DominantRationalSurfaceMap
   p_over : p ≫ π = π'
   q_over : q ≫ π = π'
   graph_compat : ∀ x : X', ∀ hx : p x ∈ dom, fDom ⟨p x, hx⟩ = q x
-  H : X'.Line
+  H : X.Line
   ample_H : H.IsAmple
+  graphRes : ∀ n : ℕ, GraphResolution π fDom n
   degSeq : ℕ → ℤ
+  degSeq_eq : ∀ n : ℕ, degSeq n = (graphRes n).intersectionDegree H
   lam : ℝ
   tendsto_lam : Tendsto (fun n : ℕ => (degSeq n : ℝ) ^ ((1 : ℝ) / (n : ℝ))) atTop (𝓝 lam)
   hlt : lam < (coverDegree q : ℝ)
@@ -895,7 +1039,7 @@ attribute [instance] DominantRationalSurfaceMap.integral'
 
 /-- A dominant endomorphism `f : X ⟶ X` of a smooth projective geometrically integral surface
 `π : X ⟶ Sp K` with `λ < δ = coverDegree f` canonically defines a `DominantRationalSurfaceMap`
-with full domain `dom = ⊤`. -/
+with full domain `dom = ⊤`, with `degSeq_eq` discharged unconditionally. -/
 def DominantRationalSurfaceMap.ofEndomorphism
     {K : Type} [Field K] [CharZero K]
     {X : Scheme.{0}} [AlgebraicGeometry.IsIntegral X]
@@ -910,32 +1054,34 @@ def DominantRationalSurfaceMap.ofEndomorphism
           (geomSelfMap π f hf) ((geomProj π).lineMap H) n : ℝ) ^ ((1 : ℝ) / (n : ℝ)))
       atTop (𝓝 lam))
     (hlt : lam < (coverDegree f : ℝ)) :
-    DominantRationalSurfaceMap π :=
-  { dom := ⊤
-    dom_nonempty := ⟨genericPoint X, trivial⟩
-    fDom := (⊤ : X.Opens).ι ≫ f
-    fDom_over := by
-      rw [Category.assoc, hf]
-    X' := X
-    π' := π
-    dim' := dim
-    p := 𝟙 X
-    q := f
-    projective_q := hf_proj
-    birat_p := Birat.id X
-    p_over := Category.id_comp π
-    q_over := hf
-    graph_compat := fun x _ => by
-      change f ((⊤ : X.Opens).ι ⟨x, _⟩) = f x
-      rfl
-    H := H
-    ample_H := hH
-    degSeq := fun n =>
-      iterateDegree (geomπ π) ((geom_dim_eq' π).trans dim)
-        (geomSelfMap π f hf) ((geomProj π).lineMap H) n
-    lam := lam
-    tendsto_lam := hlam
-    hlt := hlt }
+    DominantRationalSurfaceMap π where
+  dom := ⊤
+  dom_nonempty := ⟨genericPoint X, trivial⟩
+  fDom := (⊤ : X.Opens).ι ≫ f
+  fDom_over := by rw [Category.assoc, hf]
+  X' := X; π' := π; dim' := dim; p := 𝟙 X; q := f
+  projective_q := hf_proj; birat_p := Birat.id X
+  p_over := Category.id_comp π; q_over := hf
+  graph_compat := fun _ _ => rfl
+  H := H; ample_H := hH
+  graphRes := fun n =>
+    { X_n := X
+      π_n := π
+      dim_n := dim
+      p_n := 𝟙 X
+      q_n := morphismIterate f n
+      projective_pn := inferInstance
+      projective_qn := isProjective_morphismIterate_exp f n
+      birat_pn := Birat.id X
+      dominant_qn := isDominant_morphismIterate_exp f n
+      p_over := Category.id_comp π
+      q_over := iterate_over f π hf n
+      iter_compat := isStepIterate_ofEndomorphism_exp f n }
+  degSeq := fun n =>
+    (iterateDegree (geomπ π) ((geom_dim_eq' π).trans dim)
+      (geomSelfMap π f hf) ((geomProj π).lineMap H) n : ℤ)
+  degSeq_eq := fun n => (graphIntersection_endomorphism_eq_iterateDegree π dim f hf H n).symm
+  lam := lam; tendsto_lam := hlam; hlt := hlt
 
 /-- A **step-by-step defined orbit** of a dominant rational surface map `R` starting at `x₀ : X`
 (`main.tex`, lines 101–104): at every step `n : ℕ`, `pts n ∈ R.dom` and
@@ -962,6 +1108,85 @@ theorem stepPoint_fst {K L : Type} [Field K] [Field L] {X : Scheme.{0}}
     stepPoint π e P hP ≫ pullback.fst π e = P := by
   simp only [stepPoint, pullback.lift_fst]
 
+/-- The base-changed rational self-map `f_L : dom_L ⟶ X_L` obtained by pulling `R.dom.ι` and
+`R.fDom` back along `pullback.fst π e : X_L ⟶ X`. -/
+def baseChangeMap {K L : Type} [Field K] [CharZero K] [Field L] {X : Scheme.{0}}
+    [AlgebraicGeometry.IsIntegral X] {π : X ⟶ Sp K} [IsProjective π] [Smooth π]
+    (R : DominantRationalSurfaceMap π) (e : Sp L ⟶ Sp K) :
+    (pullback R.dom.ι (pullback.fst π e) : Scheme.{0}) ⟶ (pullback π e : Scheme.{0}) :=
+  pullback.lift
+    (pullback.fst R.dom.ι (pullback.fst π e) ≫ R.fDom)
+    (pullback.snd R.dom.ι (pullback.fst π e) ≫ pullback.snd π e)
+    (by
+      rw [Category.assoc, R.fDom_over, ← Category.assoc, pullback.condition,
+        Category.assoc, Category.assoc, pullback.condition])
+
+/-- Lift of `stepPoint π e P hP : Sp L ⟶ X_L` to `dom_L = pullback R.dom.ι (pullback.fst π e)`
+via a factorization `P_dom ≫ R.dom.ι = P`. -/
+def domStepPoint {K L : Type} [Field K] [CharZero K] [Field L] {X : Scheme.{0}}
+    [AlgebraicGeometry.IsIntegral X] {π : X ⟶ Sp K} [IsProjective π] [Smooth π]
+    (R : DominantRationalSurfaceMap π) (e : Sp L ⟶ Sp K)
+    (P : Sp L ⟶ X) (hP : P ≫ π = e)
+    (P_dom : Sp L ⟶ R.dom.toScheme) (hP_dom : P_dom ≫ R.dom.ι = P) :
+    Sp L ⟶ (pullback R.dom.ι (pullback.fst π e) : Scheme.{0}) :=
+  pullback.lift P_dom (stepPoint π e P hP) (by rw [hP_dom]; exact (stepPoint_fst π e P hP).symm)
+
+theorem domStepPoint_apply_baseChangeMap
+    {K L : Type} [Field K] [CharZero K] [Field L] {X : Scheme.{0}}
+    [AlgebraicGeometry.IsIntegral X] {π : X ⟶ Sp K} [IsProjective π] [Smooth π]
+    (R : DominantRationalSurfaceMap π) (e : Sp L ⟶ Sp K)
+    (P P_next : Sp L ⟶ X) (hP : P ≫ π = e) (hP_next : P_next ≫ π = e)
+    (P_dom : Sp L ⟶ R.dom.toScheme) (hP_dom : P_dom ≫ R.dom.ι = P)
+    (hstep : P_dom ≫ R.fDom = P_next) :
+    domStepPoint R e P hP P_dom hP_dom ≫ baseChangeMap R e = stepPoint π e P_next hP_next := by
+  apply pullback.hom_ext
+  · simp only [domStepPoint, baseChangeMap, stepPoint_fst, Category.assoc, pullback.lift_fst,
+      pullback.lift_fst_assoc]
+    exact hstep
+  · simp only [domStepPoint, baseChangeMap, stepPoint, Category.assoc, pullback.lift_snd,
+      pullback.lift_snd_assoc]
+
+/-- True step-by-step orbit predicate over `e : Sp L ⟶ Sp K`: at every step `n`, `P n` factors
+through `R.dom` via `P_dom : Sp L ⟶ R.dom.toScheme` and `P_dom ≫ R.fDom = P (n + 1)`
+(equivalently, `stepPoint π e (P n) (hP n)` lifts to `dom_L` and maps under `baseChangeMap R e`
+to `stepPoint π e (P (n + 1)) (hP (n + 1))`). -/
+def IsBaseChangeOrbit
+    {K : Type} [Field K] [CharZero K] {X : Scheme.{0}} [AlgebraicGeometry.IsIntegral X]
+    {π : X ⟶ Sp K} [IsProjective π] [Smooth π]
+    (R : DominantRationalSurfaceMap π) {L : Type} [Field L] (_e : Sp L ⟶ Sp K)
+    (P : ℕ → (Sp L ⟶ X)) : Prop :=
+  ∀ n : ℕ, ∃ P_dom : Sp L ⟶ R.dom.toScheme,
+    P_dom ≫ R.dom.ι = P n ∧ P_dom ≫ R.fDom = P (n + 1)
+
+theorem isBaseChangeOrbit_iff_baseChangeMap
+    {K L : Type} [Field K] [CharZero K] [Field L] {X : Scheme.{0}}
+    [AlgebraicGeometry.IsIntegral X] {π : X ⟶ Sp K} [IsProjective π] [Smooth π]
+    (R : DominantRationalSurfaceMap π) (e : Sp L ⟶ Sp K)
+    (P : ℕ → (Sp L ⟶ X)) (hP : ∀ n, P n ≫ π = e) :
+    IsBaseChangeOrbit R e P ↔
+      ∀ n : ℕ, ∃ z : Sp L ⟶ (pullback R.dom.ι (pullback.fst π e) : Scheme.{0}),
+        z ≫ pullback.snd R.dom.ι (pullback.fst π e) = stepPoint π e (P n) (hP n) ∧
+        z ≫ baseChangeMap R e = stepPoint π e (P (n + 1)) (hP (n + 1)) := by
+  constructor
+  · intro horb n
+    obtain ⟨P_dom, h1, h2⟩ := horb n
+    refine ⟨domStepPoint R e (P n) (hP n) P_dom h1, pullback.lift_snd _ _ _, ?_⟩
+    exact domStepPoint_apply_baseChangeMap R e (P n) (P (n + 1)) (hP n) (hP (n + 1)) P_dom h1 h2
+  · intro hex n
+    obtain ⟨z, hz_snd, hz_step⟩ := hex n
+    refine ⟨z ≫ pullback.fst R.dom.ι (pullback.fst π e), ?_, ?_⟩
+    · calc (z ≫ pullback.fst R.dom.ι (pullback.fst π e)) ≫ R.dom.ι
+          = z ≫ (pullback.snd R.dom.ι (pullback.fst π e) ≫ pullback.fst π e) := by
+            rw [Category.assoc, pullback.condition]
+        _ = stepPoint π e (P n) (hP n) ≫ pullback.fst π e := by rw [← Category.assoc, hz_snd]
+        _ = P n := stepPoint_fst π e (P n) (hP n)
+    · calc (z ≫ pullback.fst R.dom.ι (pullback.fst π e)) ≫ R.fDom
+          = z ≫ (baseChangeMap R e ≫ pullback.fst π e) := by
+            rw [baseChangeMap, Category.assoc, pullback.lift_fst]
+        _ = stepPoint π e (P (n + 1)) (hP (n + 1)) ≫ pullback.fst π e := by
+            rw [← Category.assoc, hz_step]
+        _ = P (n + 1) := stepPoint_fst π e (P (n + 1)) (hP (n + 1))
+
 /-- `RationalSchemeDML R`: every step-by-step defined orbit of `R` in `X` satisfies eventual
 periodicity for every closed target `Y ⊆ X`. -/
 def RationalSchemeDML
@@ -972,18 +1197,18 @@ def RationalSchemeDML
   ∀ (x₀ : X) (pts : StepByStepOrbit R x₀) (Y : Set X),
     IsClosed Y → DML.PeriodicTail (fun n => pts.pts n ∈ Y)
 
-/-- `RationalFieldDML R`: for EVERY field extension `L / K`, EVERY step-by-step defined orbit
-of `R` over `L` (given by `L`-points `P : ℕ → (Sp L ⟶ X)` over `e` whose evaluations form a
-step-by-step defined orbit `pts`), and EVERY closed target `Y ⊆ (pullback π e : Scheme.{0})`,
-membership `stepPoint π e (P n) (hP n) z ∈ Y` is eventually periodic. -/
+/-- `RationalFieldDML R`: for EVERY field extension `L / K`, EVERY base-change orbit
+`P : ℕ → (Sp L ⟶ X)` over `e : Sp L ⟶ Sp K` satisfying `IsBaseChangeOrbit R e P`, and EVERY
+closed target `Y ⊆ (pullback π e : Scheme.{0})`, membership
+`stepPoint π e (P n) (hP n) z ∈ Y` is eventually periodic. -/
 def RationalFieldDML
     {K : Type} [Field K] [CharZero K]
     {X : Scheme.{0}} [AlgebraicGeometry.IsIntegral X]
     {π : X ⟶ Sp K} [IsProjective π] [Smooth π]
     (R : DominantRationalSurfaceMap π) : Prop :=
-  ∀ (L : Type) [Field L] (e : Sp L ⟶ Sp K) (x₀ : X) (pts : StepByStepOrbit R x₀)
+  ∀ (L : Type) [Field L] (e : Sp L ⟶ Sp K)
     (P : ℕ → (Sp L ⟶ X)) (hP : ∀ n, P n ≫ π = e)
-    (_hP_eq : ∀ n, (P n) (Classical.ofNonempty : Sp L) = pts.pts n)
+    (_horb : IsBaseChangeOrbit R e P)
     (Y : Set (pullback π e : Scheme.{0})), IsClosed Y →
       DML.PeriodicTail (fun n => stepPoint π e (P n) (hP n) (Classical.ofNonempty : Sp L) ∈ Y)
 
@@ -1007,25 +1232,23 @@ theorem RationalFieldDML.to_endomorphism_fieldDML
       (DominantRationalSurfaceMap.ofEndomorphism π dim f hf hf_proj hH hlam hlt)) :
     FieldDML π f hf := by
   intro L _ P₀ z Y hY
+  let R := DominantRationalSurfaceMap.ofEndomorphism π dim f hf hf_proj hH hlam hlt
   let e : Sp L ⟶ Sp K := P₀ ≫ π
   let zL : Sp L := Classical.ofNonempty
-  let x₀ : X := P₀ zL
-  let pts : StepByStepOrbit
-      (DominantRationalSurfaceMap.ofEndomorphism π dim f hf hf_proj hH hlam hlt) x₀ :=
-    { pts := fun n => (⇑f)^[n] x₀
-      start := rfl
-      inDom := fun _ => show (⇑f)^[_] x₀ ∈ (⊤ : X.Opens) from trivial
-      step := fun n => by
-        change f ((⊤ : X.Opens).ι ⟨(⇑f)^[n] x₀, _⟩) = (⇑f)^[n + 1] x₀
-        rw [Function.iterate_succ_apply']
-        rfl }
   let P : ℕ → (Sp L ⟶ X) := fun n => P₀ ≫ morphismIterate f n
   have hP : ∀ n, P n ≫ π = e := fun n => by
     dsimp only [P]
     rw [Category.assoc, iterate_over f π hf]
-  have hP_eq : ∀ n, P n zL = pts.pts n := fun n =>
-    (Scheme.Hom.comp_apply _ _ _).trans (iterate_apply f n x₀)
-  have hres := h L e x₀ pts P hP hP_eq Y hY
+  have horb : IsBaseChangeOrbit R e P := fun n => by
+    let P_dom : Sp L ⟶ (⊤ : X.Opens).toScheme :=
+      IsOpenImmersion.lift (⊤ : X.Opens).ι (P n) (by rintro _ ⟨x, rfl⟩; exact ⟨⟨P n x, trivial⟩, rfl⟩)
+    have hfac : P_dom ≫ (⊤ : X.Opens).ι = P n :=
+      IsOpenImmersion.lift_fac (⊤ : X.Opens).ι (P n) _
+    refine ⟨P_dom, hfac, ?_⟩
+    change (P_dom ≫ (⊤ : X.Opens).ι) ≫ f = P₀ ≫ (morphismIterate f n ≫ f)
+    rw [hfac]
+    exact (Category.assoc P₀ (morphismIterate f n) f).symm
+  have hres := h L e P hP horb Y hY
   have heq : (fun n => stepPoint π e (P n) (hP n) zL ∈ Y) =
       (fun n => Extension.iteratePoint π f hf P₀ n z ∈ Y) := by
     funext n

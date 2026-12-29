@@ -87,9 +87,9 @@ open DML.ChoosingReductionCycle DML.ReturnResidueClass DML.Stalk DML.Specializat
 section CounterexampleAndInputs
 
 /-- A putative counterexample to Theorem 1.3(2) (`λ < δ`) for a dominant rational self-map
-`R : DominantRationalSurfaceMap π`: a field extension `L / K`, a step-by-step defined orbit
-`pts` realized by `L`-points `P n : Sp L ⟶ X` over `e : Sp L ⟶ Sp K`, and a closed target
-`Y ⊆ pullback π e` whose visit set is not eventually periodic. -/
+`R : DominantRationalSurfaceMap π`: a field extension `L / K`, a base-change orbit
+`P n : Sp L ⟶ X` over `e : Sp L ⟶ Sp K` satisfying `IsBaseChangeOrbit R e P`, and a closed
+target `Y ⊆ pullback π e` whose visit set is not eventually periodic. -/
 structure ExpandingRationalCounterexample
     {K : Type} [Field K] [CharZero K]
     {X : Scheme.{0}} [AlgebraicGeometry.IsIntegral X]
@@ -98,11 +98,9 @@ structure ExpandingRationalCounterexample
   L : Type
   [fieldL : Field L]
   e : Sp L ⟶ Sp K
-  x₀ : X
-  pts : StepByStepOrbit R x₀
   P : ℕ → (Sp L ⟶ X)
   hP : ∀ n, P n ≫ π = e
-  hP_eq : ∀ n, P n (Classical.ofNonempty : Sp L) = pts.pts n
+  horb : IsBaseChangeOrbit R e P
   Y : Set (pullback π e : Scheme.{0})
   hY : IsClosed Y
   not_periodic : ¬ DML.PeriodicTail
@@ -370,9 +368,9 @@ theorem rationalFieldDML_of_no_counterexample
     (R : DominantRationalSurfaceMap π)
     (hno : ¬ Nonempty (ExpandingRationalCounterexample R)) :
     RationalFieldDML R := by
-  intro L _ e x₀ pts P hP hP_eq Y hY
+  intro L _ e P hP horb Y hY
   by_contra hnot
-  exact hno ⟨⟨L, e, x₀, pts, P, hP, hP_eq, Y, hY, hnot⟩⟩
+  exact hno ⟨⟨L, e, P, hP, horb, Y, hY, hnot⟩⟩
 
 end EndToEndClosure
 
@@ -408,10 +406,11 @@ theorem expanding_rational_scheme_dml
     (R : DominantRationalSurfaceMap π)
     (L : Type) [Field L] (e : Sp L ⟶ Sp K) (x₀ : X) (pts : StepByStepOrbit R x₀)
     (P : ℕ → (Sp L ⟶ X)) (hP : ∀ n, P n ≫ π = e)
+    (horb : IsBaseChangeOrbit R e P)
     (hP_eq : ∀ n, P n (Classical.ofNonempty : Sp L) = pts.pts n)
     (Y_X : Set X) (hY_X : IsClosed Y_X) :
     DML.PeriodicTail (fun n => pts.pts n ∈ Y_X) := by
-  have hres := expanding_rational_field_dml hbridge π dim R L e x₀ pts P hP hP_eq
+  have hres := expanding_rational_field_dml hbridge π dim R L e P hP horb
     ((pullback.fst π e) ⁻¹' Y_X) (hY_X.preimage (pullback.fst π e).continuous)
   have heq : (fun n => stepPoint π e (P n) (hP n) (Classical.ofNonempty : Sp L) ∈
       (pullback.fst π e) ⁻¹' Y_X) = (fun n => pts.pts n ∈ Y_X) := by
