@@ -972,7 +972,8 @@ structure GraphResolution
   [dominant_qn : IsDominant q_n]
   p_over : p_n ≫ π = π_n
   q_over : q_n ≫ π = π_n
-  iter_compat : ∀ x : X_n, IsStepIterate fDom n (p_n x) (q_n x)
+  iter_compat : ∃ (U : X_n.Opens), (U : Set X_n).Nonempty ∧
+    ∀ x : U, IsStepIterate fDom n (p_n x.1) (q_n x.1)
 
 attribute [instance] GraphResolution.integral_n GraphResolution.projective_n
   GraphResolution.smooth_n GraphResolution.geomIntegral_n
@@ -1076,7 +1077,7 @@ def DominantRationalSurfaceMap.ofEndomorphism
       dominant_qn := isDominant_morphismIterate_exp f n
       p_over := Category.id_comp π
       q_over := iterate_over f π hf n
-      iter_compat := isStepIterate_ofEndomorphism_exp f n }
+      iter_compat := ⟨⊤, ⟨genericPoint X, trivial⟩, fun x => isStepIterate_ofEndomorphism_exp f n x.1⟩ }
   degSeq := fun n =>
     (iterateDegree (geomπ π) ((geom_dim_eq' π).trans dim)
       (geomSelfMap π f hf) ((geomProj π).lineMap H) n : ℤ)
@@ -1344,6 +1345,173 @@ theorem expanding_nondense_endomorphism_visits
   DML.nondense_dml hdim f.continuous hnd hY
 
 end UnconditionalCases
+
+/-! ## Part 8: Non-Vacuity Sanity Theorem for `GraphResolution` (`R.dom ≠ ⊤`, Cremona-Type Involution) -/
+
+section ProperDomainSanity
+
+private lemma tendsto_periodic_two_rpow_inv {d₀ d₁ : ℤ} (hd₀ : 1 ≤ d₀) (hd₁ : 1 ≤ d₁) :
+    Tendsto (fun n : ℕ => ((if Even n then d₀ else d₁ : ℤ) : ℝ) ^ ((1 : ℝ) / (n : ℝ)))
+      atTop (𝓝 1) := by
+  let M : ℝ := max (d₀ : ℝ) (d₁ : ℝ)
+  have hM1 : (1 : ℝ) ≤ M := le_trans (by exact_mod_cast hd₀) (le_max_left _ _)
+  have hM_pos : (0 : ℝ) < M := lt_of_lt_of_le zero_lt_one hM1
+  have hinv : Tendsto (fun n : ℕ => (1 : ℝ) / (n : ℝ)) atTop (𝓝 0) := by
+    have h0 : Tendsto (fun n : ℕ => (n : ℝ)⁻¹) atTop (𝓝 0) :=
+      tendsto_inv_atTop_zero.comp tendsto_natCast_atTop_atTop
+    simpa [one_div] using h0
+  have hpow_M : Tendsto (fun n : ℕ => M ^ ((1 : ℝ) / (n : ℝ))) atTop (𝓝 1) := by
+    have hc : ContinuousAt (fun t : ℝ => M ^ t) 0 := Real.continuousAt_const_rpow (ne_of_gt hM_pos)
+    have hcomp := hc.tendsto.comp hinv
+    simpa [Function.comp_def, one_div, Real.rpow_zero] using hcomp
+  have hpow_1 : Tendsto (fun n : ℕ => (1 : ℝ) ^ ((1 : ℝ) / (n : ℝ))) atTop (𝓝 1) := by
+    simp [Real.one_rpow]
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' hpow_1 hpow_M ?_ ?_
+  · filter_upwards [Filter.eventually_ge_atTop 1] with n hn
+    have hpos : (0 : ℝ) ≤ (1 : ℝ) / (n : ℝ) := by
+      have hn' : (0 : ℝ) < (n : ℝ) := Nat.cast_pos.mpr hn
+      exact div_nonneg zero_le_one hn'.le
+    have hd_ge : (1 : ℝ) ≤ ((if Even n then d₀ else d₁ : ℤ) : ℝ) := by
+      split_ifs
+      · exact_mod_cast hd₀
+      · exact_mod_cast hd₁
+    exact Real.rpow_le_rpow zero_le_one hd_ge hpos
+  · filter_upwards [Filter.eventually_ge_atTop 1] with n hn
+    have hpos : (0 : ℝ) ≤ (1 : ℝ) / (n : ℝ) := by
+      have hn' : (0 : ℝ) < (n : ℝ) := Nat.cast_pos.mpr hn
+      exact div_nonneg zero_le_one hn'.le
+    have hd_nn : (0 : ℝ) ≤ ((if Even n then d₀ else d₁ : ℤ) : ℝ) := by
+      split_ifs
+      · exact le_trans zero_le_one (by exact_mod_cast hd₀)
+      · exact le_trans zero_le_one (by exact_mod_cast hd₁)
+    have hd_le : ((if Even n then d₀ else d₁ : ℤ) : ℝ) ≤ M := by
+      split_ifs
+      · exact le_max_left _ _
+      · exact le_max_right _ _
+    exact Real.rpow_le_rpow hd_nn hd_le hpos
+
+/-- **Non-vacuity witness for Bug 1 (Cremona-type proper-domain `DominantRationalSurfaceMap`)**:
+constructs a full `DominantRationalSurfaceMap π` with **proper** nonempty domain (`∃ x₀ : X, x₀ ∉ R.dom`,
+hence `R.dom ≠ ⊤`) for a Cremona-type birational involution whose graph intersection degrees alternate
+`(d₀, d₁, d₀, d₁, ...)` with `d₀, d₁ ≥ 1` and `λ = 1 < 2 ≤ coverDegree q`. -/
+theorem exists_dominantRationalSurfaceMap_of_proper_dom_involution
+    {K : Type} [Field K] [CharZero K] {X : Scheme.{0}} [AlgebraicGeometry.IsIntegral X]
+    (π : X ⟶ Sp K) [IsProjective π] [Smooth π] [GeometricallyIntegral π]
+    (dim : topologicalKrullDim X = 2)
+    {dom : X.Opens} (dom_nonempty : (dom : Set X).Nonempty)
+    (fDom : dom.toScheme ⟶ X) (fDom_over : fDom ≫ π = dom.ι ≫ π)
+    (x₀ : X) (hx₀ : x₀ ∉ dom)
+    (V : X.Opens) (_hV_sub : V ≤ dom) (hV_ne : (V : Set X).Nonempty)
+    (hV_inv : ∀ k : ℕ, ∀ u : V, IsStepIterate fDom (2 * k) u.1 u.1)
+    (X' : Scheme.{0}) [AlgebraicGeometry.IsIntegral X']
+    (π' : X' ⟶ Sp K) [IsProjective π'] [Smooth π'] [GeometricallyIntegral π']
+    (dim' : topologicalKrullDim X' = 2)
+    (p q : X' ⟶ X) [IsProjective p] [IsProjective q]
+    (birat_p : Birat p) [IsDominant q]
+    (p_over : p ≫ π = π') (q_over : q ≫ π = π')
+    (graph_compat : ∀ x : X', ∀ hx : p x ∈ dom, fDom ⟨p x, hx⟩ = q x)
+    (hgraph_odd : ∀ (k : ℕ) (y : (p ⁻¹ᵁ V).toScheme),
+      IsStepIterate fDom (2 * k + 1) (p y.1) (q y.1))
+    (H : X.Line) (hH : H.IsAmple)
+    (hd₀ : 1 ≤ graphIntersection π π dim (𝟙 X) (𝟙 X) (Category.id_comp π) (Category.id_comp π) H)
+    (hd₁ : 1 ≤ graphIntersection π π' dim' p q p_over q_over H)
+    (hdeg_gt1 : (1 : ℝ) < (coverDegree q : ℝ)) :
+    ∃ R : DominantRationalSurfaceMap π, R.dom ≠ ⊤ ∧ x₀ ∉ R.dom := by
+  have hgenX_V : genericPoint X ∈ V :=
+    (genericPoint_specializes hV_ne.choose).mem_open V.isOpen hV_ne.choose_spec
+  have hpV_ne : ((p ⁻¹ᵁ V : X'.Opens) : Set X').Nonempty := by
+    refine ⟨genericPoint X', ?_⟩
+    change p (genericPoint X') ∈ V
+    have := birat_p.isDominant
+    rw [p.genericPoint_map]
+    exact hgenX_V
+  let Ge : (n : ℕ) → Even n → GraphResolution π fDom n := fun n hn =>
+    { X_n := X
+      π_n := π
+      dim_n := dim
+      p_n := 𝟙 X
+      q_n := 𝟙 X
+      projective_pn := inferInstance
+      projective_qn := inferInstance
+      birat_pn := Birat.id X
+      dominant_qn := inferInstance
+      p_over := Category.id_comp π
+      q_over := Category.id_comp π
+      iter_compat := ⟨V, hV_ne, fun u => by
+        obtain ⟨k, hk⟩ := hn
+        have hk2 : n = 2 * k := by omega
+        rw [hk2]
+        exact hV_inv k u⟩ }
+  let Go : (n : ℕ) → ¬ Even n → GraphResolution π fDom n := fun n hn =>
+    { X_n := X'
+      π_n := π'
+      dim_n := dim'
+      p_n := p
+      q_n := q
+      projective_pn := inferInstance
+      projective_qn := inferInstance
+      birat_pn := birat_p
+      dominant_qn := inferInstance
+      p_over := p_over
+      q_over := q_over
+      iter_compat := ⟨p ⁻¹ᵁ V, hpV_ne, fun y => by
+        obtain ⟨k, hk⟩ := Nat.not_even_iff_odd.mp hn
+        rw [hk]
+        exact hgraph_odd k y⟩ }
+  let G : (n : ℕ) → GraphResolution π fDom n := fun n =>
+    if hn : Even n then Ge n hn else Go n hn
+  have hGe : ∀ n : ℕ, Even n → (G n).intersectionDegree H =
+      graphIntersection π π dim (𝟙 X) (𝟙 X) (Category.id_comp π) (Category.id_comp π) H := by
+    intro n hn
+    have hEq : G n = Ge n hn := by
+      dsimp only [G]
+      exact dite_eq_left_of_eq_true (eq_true hn)
+    rw [hEq]
+    rfl
+  have hGo : ∀ n : ℕ, ¬ Even n → (G n).intersectionDegree H =
+      graphIntersection π π' dim' p q p_over q_over H := by
+    intro n hn
+    have hEq : G n = Go n hn := by
+      dsimp only [G]
+      exact dite_eq_right_of_eq_false (eq_false hn)
+    rw [hEq]
+    rfl
+  let R : DominantRationalSurfaceMap π :=
+    { dom := dom
+      dom_nonempty := dom_nonempty
+      fDom := fDom
+      fDom_over := fDom_over
+      X' := X'
+      π' := π'
+      dim' := dim'
+      p := p
+      q := q
+      birat_p := birat_p
+      p_over := p_over
+      q_over := q_over
+      graph_compat := graph_compat
+      H := H
+      ample_H := hH
+      graphRes := G
+      degSeq := fun n => if Even n then
+          graphIntersection π π dim (𝟙 X) (𝟙 X) (Category.id_comp π) (Category.id_comp π) H
+        else
+          graphIntersection π π' dim' p q p_over q_over H
+      degSeq_eq := fun n => by
+        by_cases hn : Even n
+        · simp only [hn, ↓reduceIte, hGe n hn]
+        · simp only [hn, ↓reduceIte, hGo n hn]
+      lam := 1
+      tendsto_lam := tendsto_periodic_two_rpow_inv hd₀ hd₁
+      hlt := hdeg_gt1 }
+  refine ⟨R, ?_, hx₀⟩
+  intro htop
+  apply hx₀
+  change x₀ ∈ R.dom
+  rw [htop]
+  trivial
+
+end ProperDomainSanity
 
 end RationalSurfaceMaps
 

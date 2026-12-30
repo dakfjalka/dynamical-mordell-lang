@@ -508,7 +508,8 @@ structure GraphResolution
   [dominant_qn : IsDominant q_n]
   p_over : p_n ≫ π = π_n
   q_over : q_n ≫ π = π_n
-  iter_compat : ∀ x : X_n, IsStepIterate fDom n (p_n x) (q_n x)
+  iter_compat : ∃ (U : X_n.Opens), (U : Set X_n).Nonempty ∧
+    ∀ x : U, IsStepIterate fDom n (p_n x.1) (q_n x.1)
 
 attribute [instance] GraphResolution.integral_n GraphResolution.projective_n
   GraphResolution.smooth_n GraphResolution.geomIntegral_n
@@ -640,7 +641,7 @@ def DominantRationalSurfaceMap.ofEndomorphism {K : Type} [Field K] [CharZero K]
       dominant_qn := isDominant_morphismIterate f n
       p_over := Category.id_comp π
       q_over := iterate_over f π hf n
-      iter_compat := isStepIterate_ofEndomorphism f n }
+      iter_compat := ⟨⊤, ⟨genericPoint X, trivial⟩, fun x => isStepIterate_ofEndomorphism f n x.1⟩ }
   degSeq := fun n => (iterateDegree (geomπ π) ((rapid_geom_dim_eq π).trans dim)
     (rapid_geomSelfMap π f hf) ((geomProj π).lineMap H) n : ℤ)
   degSeq_eq := fun n => (graphIntersection_endomorphism_eq_iterateDegree π dim f hf H n).symm
@@ -1145,4 +1146,99 @@ theorem rapid_unconditional_pcf_scheme_dml {K : Type} [Field K] [CharZero K] {X 
     SchemeDML f :=
   FieldDML.to_scheme π f hf (DML.PCF.pcf_surface_fieldDML π dim f hf hpcf)
 end UnconditionalCases
+
+/-! ## Part 8: Non-Vacuity Sanity Theorem for `GraphResolution` (`R.dom ≠ ⊤`, Cremona-Type Rational Maps) -/
+
+section ProperDomainSanity
+
+private lemma isStepIterate_even_of_involution {X : Scheme.{0}} {dom V : X.Opens}
+    (hV_sub : V ≤ dom) (fDom : dom.toScheme ⟶ X)
+    (hV_inv : ∀ u : V, ∃ hu' : fDom ⟨u.1, hV_sub u.2⟩ ∈ V,
+      fDom ⟨fDom ⟨u.1, hV_sub u.2⟩, hV_sub hu'⟩ = u.1)
+    (k : ℕ) : ∀ u : V, IsStepIterate fDom (2 * k) u.1 u.1 := by
+  induction k with
+  | zero => intro _; rfl
+  | succ k ih =>
+    intro u
+    have h2k : 2 * (k + 1) = (2 * k + 1) + 1 := by omega
+    rw [h2k]
+    refine ⟨hV_sub u.2, ?_⟩
+    obtain ⟨hu', hinv⟩ := hV_inv u
+    refine ⟨hV_sub hu', ?_⟩
+    rw [hinv]
+    exact ih u
+
+/-- **Non-vacuity witness for Bug 1 (Cremona-type proper-domain `GraphResolution`)**:
+a rational self-map `fDom : dom.toScheme ⟶ X` on a smooth projective geometrically integral
+surface with **proper** nonempty domain (`∃ x₀ : X, x₀ ∉ dom`, i.e., `dom ≠ ⊤`) — such as the
+standard plane Cremona involution `[x:y:z] ↦ [yz:xz:xy]` undefined at the three coordinate
+points — admits a smooth projective `GraphResolution π fDom n` for every `n : ℕ` once it has a
+birational involution open `V ≤ dom` and a degree-1 graph resolution `(X', π', p, q)`. -/
+theorem graphResolution_of_proper_dom_involution
+    {K : Type} [Field K] {X : Scheme.{0}} [AlgebraicGeometry.IsIntegral X]
+    (π : X ⟶ Sp K) [IsProjective π] [Smooth π] [GeometricallyIntegral π]
+    (dim : topologicalKrullDim X = 2)
+    {dom : X.Opens} (fDom : dom.toScheme ⟶ X)
+    (x₀ : X) (_hx₀ : x₀ ∉ dom)
+    (V : X.Opens) (hV_sub : V ≤ dom) (hV_ne : (V : Set X).Nonempty)
+    (hV_inv : ∀ u : V, ∃ hu' : fDom ⟨u.1, hV_sub u.2⟩ ∈ V,
+      fDom ⟨fDom ⟨u.1, hV_sub u.2⟩, hV_sub hu'⟩ = u.1)
+    (X' : Scheme.{0}) [AlgebraicGeometry.IsIntegral X']
+    (π' : X' ⟶ Sp K) [IsProjective π'] [Smooth π'] [GeometricallyIntegral π']
+    (dim' : topologicalKrullDim X' = 2)
+    (p q : X' ⟶ X) [IsProjective p] [IsProjective q]
+    (birat_p : Birat p) [IsDominant q]
+    (p_over : p ≫ π = π') (q_over : q ≫ π = π')
+    (hgraph : ∀ y : (p ⁻¹ᵁ V).toScheme,
+      fDom ⟨p y.1, hV_sub y.2⟩ = q y.1 ∧ q y.1 ∈ V)
+    (n : ℕ) :
+    Nonempty (GraphResolution π fDom n) ∧ dom ≠ ⊤ := by
+  have hdom_ne_top : dom ≠ ⊤ := by
+    intro htop
+    apply _hx₀
+    rw [htop]
+    trivial
+  refine ⟨?_, hdom_ne_top⟩
+  rcases Nat.even_or_odd' n with ⟨k, rfl | rfl⟩
+  · refine ⟨{
+      X_n := X
+      π_n := π
+      dim_n := dim
+      p_n := 𝟙 X
+      q_n := 𝟙 X
+      projective_pn := inferInstance
+      projective_qn := inferInstance
+      birat_pn := Birat.id X
+      dominant_qn := inferInstance
+      p_over := Category.id_comp π
+      q_over := Category.id_comp π
+      iter_compat := ⟨V, hV_ne, fun u => isStepIterate_even_of_involution hV_sub fDom hV_inv k u⟩ }⟩
+  · have hgenX_V : genericPoint X ∈ V :=
+      (genericPoint_specializes hV_ne.choose).mem_open V.isOpen hV_ne.choose_spec
+    have hpV_ne : ((p ⁻¹ᵁ V : X'.Opens) : Set X').Nonempty := by
+      refine ⟨genericPoint X', ?_⟩
+      change p (genericPoint X') ∈ V
+      have := birat_p.isDominant
+      rw [p.genericPoint_map]
+      exact hgenX_V
+    refine ⟨{
+      X_n := X'
+      π_n := π'
+      dim_n := dim'
+      p_n := p
+      q_n := q
+      projective_pn := inferInstance
+      projective_qn := inferInstance
+      birat_pn := birat_p
+      dominant_qn := inferInstance
+      p_over := p_over
+      q_over := q_over
+      iter_compat := ⟨p ⁻¹ᵁ V, hpV_ne, fun y => ?_⟩ }⟩
+    refine ⟨hV_sub y.2, ?_⟩
+    obtain ⟨hq_eq, hq_mem⟩ := hgraph ⟨y.1, y.2⟩
+    rw [hq_eq]
+    exact isStepIterate_even_of_involution hV_sub fDom hV_inv k ⟨q y.1, hq_mem⟩
+
+end ProperDomainSanity
+
 end DML.RapidDML

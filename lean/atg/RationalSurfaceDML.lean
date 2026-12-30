@@ -83,7 +83,7 @@ private def endomorphism_graphRes_rat {K : Type} [Field K] {X : Scheme.{0}}
   dominant_qn := isDominant_morphismIterate_rat f n
   p_over := Category.id_comp π
   q_over := iterate_over f π hf n
-  iter_compat := isStepIterate_ofEndomorphism_rat f n
+  iter_compat := ⟨⊤, ⟨genericPoint X, trivial⟩, fun x => isStepIterate_ofEndomorphism_rat f n x.1⟩
 
 def stepPoint {L : Type} [Field L] (π : X ⟶ Sp K) (e : Sp L ⟶ Sp K) (P : Sp L ⟶ X) (hP : P ≫ π = e) :
     Sp L ⟶ (pullback π e : Scheme.{0}) :=
@@ -531,7 +531,8 @@ private def graphResToExpanding {dom : X.Opens} {fDom : dom.toScheme ⟶ X} {n :
   smooth_n := G.smooth_n; geomIntegral_n := G.geomIntegral_n; dim_n := G.dim_n
   p_n := G.p_n; q_n := G.q_n; projective_pn := G.projective_pn; projective_qn := G.projective_qn
   birat_pn := G.birat_pn; dominant_qn := G.dominant_qn; p_over := G.p_over; q_over := G.q_over
-  iter_compat := fun x => (isStepIterate_rapid_iff_expanding fDom n (G.p_n x) (G.q_n x)).mp (G.iter_compat x)
+  iter_compat := let ⟨U, hUne, hU⟩ := G.iter_compat
+    ⟨U, hUne, fun x => (isStepIterate_rapid_iff_expanding fDom n (G.p_n x.1) (G.q_n x.1)).mp (hU x)⟩
 
 private def graphResOfExpanding {dom : X.Opens} {fDom : dom.toScheme ⟶ X} {n : ℕ}
     (G : DML.ExpandingRational.GraphResolution π fDom n) : DML.RapidDML.GraphResolution π fDom n where
@@ -539,7 +540,8 @@ private def graphResOfExpanding {dom : X.Opens} {fDom : dom.toScheme ⟶ X} {n :
   smooth_n := G.smooth_n; geomIntegral_n := G.geomIntegral_n; dim_n := G.dim_n
   p_n := G.p_n; q_n := G.q_n; projective_pn := G.projective_pn; projective_qn := G.projective_qn
   birat_pn := G.birat_pn; dominant_qn := G.dominant_qn; p_over := G.p_over; q_over := G.q_over
-  iter_compat := fun x => (isStepIterate_rapid_iff_expanding fDom n (G.p_n x) (G.q_n x)).mpr (G.iter_compat x)
+  iter_compat := let ⟨U, hUne, hU⟩ := G.iter_compat
+    ⟨U, hUne, fun x => (isStepIterate_rapid_iff_expanding fDom n (G.p_n x.1) (G.q_n x.1)).mpr (hU x)⟩
 
 private def graphResToEqualDegree {dom : X.Opens} {fDom : dom.toScheme ⟶ X} {n : ℕ}
     (G : DML.RapidDML.GraphResolution π fDom n) : DML.EqualDegree.GraphResolution π fDom n where
@@ -547,7 +549,8 @@ private def graphResToEqualDegree {dom : X.Opens} {fDom : dom.toScheme ⟶ X} {n
   smooth_n := G.smooth_n; geomIntegral_n := G.geomIntegral_n; dim_n := G.dim_n
   p_n := G.p_n; q_n := G.q_n; projective_pn := G.projective_pn; projective_qn := G.projective_qn
   birat_pn := G.birat_pn; dominant_qn := G.dominant_qn; p_over := G.p_over; q_over := G.q_over
-  iter_compat := fun x => (isStepIterate_rapid_iff_equalDegree fDom n (G.p_n x) (G.q_n x)).mp (G.iter_compat x)
+  iter_compat := let ⟨U, hUne, hU⟩ := G.iter_compat
+    ⟨U, hUne, fun x => (isStepIterate_rapid_iff_equalDegree fDom n (G.p_n x.1) (G.q_n x.1)).mp (hU x)⟩
 
 private def graphResOfEqualDegree {dom : X.Opens} {fDom : dom.toScheme ⟶ X} {n : ℕ}
     (G : DML.EqualDegree.GraphResolution π fDom n) : DML.RapidDML.GraphResolution π fDom n where
@@ -555,7 +558,8 @@ private def graphResOfEqualDegree {dom : X.Opens} {fDom : dom.toScheme ⟶ X} {n
   smooth_n := G.smooth_n; geomIntegral_n := G.geomIntegral_n; dim_n := G.dim_n
   p_n := G.p_n; q_n := G.q_n; projective_pn := G.projective_pn; projective_qn := G.projective_qn
   birat_pn := G.birat_pn; dominant_qn := G.dominant_qn; p_over := G.p_over; q_over := G.q_over
-  iter_compat := fun x => (isStepIterate_rapid_iff_equalDegree fDom n (G.p_n x) (G.q_n x)).mpr (G.iter_compat x)
+  iter_compat := let ⟨U, hUne, hU⟩ := G.iter_compat
+    ⟨U, hUne, fun x => (isStepIterate_rapid_iff_equalDegree fDom n (G.p_n x.1) (G.q_n x.1)).mpr (hU x)⟩
 
 def DominantRationalSurfaceMap.toRapid (R : DominantRationalSurfaceMap π)
     (hgt : (coverDegree R.q : ℝ) < R.lam) : DML.RapidDML.DominantRationalSurfaceMap π where

@@ -36,23 +36,37 @@ building on `FormalBallDeepDML` and the 8 supporting modules:
      deduce `Visits` on the characteristic-0 generic fiber `X` from the integral model `𝒳`,
      open immersion `j : X ⟶ 𝒳`, integral-model local ring `R` (`e : 𝒳.Os z →+* R`), and
      `DML.Stalk.return_dml`.
-4. **Faithful, Non-Circular Arithmetic-Geometry Reduction & Non-Vacuity Proofs**:
-   - `CurveTargetsArithmeticReduction`: faithful, non-circular interface over the integral model `𝒳`
-     (`j : X ⟶ 𝒳` open immersion), integral-model local ring `R` over `W(k)` (where `p` is a
-     non-unit and `IsAdicComplete (maximalIdeal R) R` holds), local completion map
-     `e : 𝒳.Os z →+* R`, local lifts `lam : ℕ → (R →+* MvPowerSeries (Fin N) W(k))`, and `W(k)`-point
-     interpolation of an actual orbit point `j ((⇑f)^[q * m + r.val] x)` (without assuming `¬ Visits`
-     in either hypothesis or conclusion).
+4. **Faithful, Target-Free, Non-Circular Geometric Reduction Interfaces & Non-Vacuity Proofs**:
+   - `hasGeometricEtaleOpen_of_baseChange`, `hasGeometricEtaleOpen_iterate`,
+     `hull_iterate_eq_univ_of_dense`, `closedDimLeOne_of_isIntegralHom`, `periodicTail_of_residues`:
+     100% unconditional base-change/iterate invariance of `eq:open`, density of arithmetic
+     progressions of a dense orbit on an irreducible variety, `ClosedDimLeOne` stability under
+     integral pullbacks, and multiple-period eventual periodicity.
+   - `CurveTargetsArithmeticReduction`: **target-free, `¬ Visits`-free, `¬ PeriodicTail`-free**
+     dense-orbit integral-model interface (`main.tex` §6.2–§6.4, ll. 898–1075): given a dense orbit
+     `x : X` (`DML.hull (⇑f) x = univ`) and a fixed geometric `eq:open` boundary
+     (`HasGeometricEtaleOpen π f hf`), produces a good prime `p > 2`, finite field `k`, return
+     period `q > 0`, locally Noetherian integral model `𝒳` with open generic-fiber immersion
+     `j : X ⟶ 𝒳` and lifted return map `G_𝒳 : 𝒳 ⟶ 𝒳`, and for every residue class `r : Fin q`
+     either a complete local formal-ball tower (`Case A`) or 1D formal-disc tower (`Case B`)
+     interpolating an actual orbit point `j ((⇑f)^[q * m + r.val] x)` — with **zero mention of
+     any closed target `Y` and zero mention of `¬ Visits` / `¬ PeriodicTail`**.
+   - `CurveTargetsArithmeticReductionAll`: universal dense-orbit `CurveTargetsArithmeticReduction`
+     over all normal polarized projective varieties with `HasGeometricEtaleOpen`.
+   - `CurveTargetsStratumReduction`: target-free, DML-free §6.1 `lem:stratum` dense-orbit
+     normalization reduction (`main.tex` ll. 825–896, 1018–1028).
    - `integralModel_formalBall_nonvacuous`, `integralModel_disc_nonvacuous`: explicit end-to-end
-     non-vacuity proofs on a genuine characteristic-0 scheme `X = Sp (FractionRing (WittVector p k))`
-     with open generic-fiber immersion `j : X ⟶ 𝒳 = Sp (WittVector p k)` and integral-model local
+     non-vacuity proofs on a genuine characteristic-0 scheme `X = Sp (Localization.Away p)`
+     with open generic-fiber immersion `j : X ⟶ 𝒳 = Sp R` and complete integral-model local
      ring `R = MvPowerSeries (Fin N) (WittVector p k)`.
 5. **Theorem 1.7 Assembly (`Normal` + `eq:open`, plus Smooth PCF Polarized Specialization)**:
-   - `curve_targets_normal_schemeDML_of_inputs`, `curve_targets_normal_fieldDML_of_inputs`:
-     general Theorem 1.7 (`main.tex` ll. 204–216) for geometrically integral **normal** projective
-     varieties (no `[Smooth π]`) with `HasGeometricEtaleOpen π f hf`.
+   - `visits_of_dense_of_arithmeticReduction`, `curve_targets_normal_schemeDML_of_inputs`,
+     `curve_targets_normal_fieldDML_of_inputs`: general Theorem 1.7 (`main.tex` ll. 204–216) for
+     geometrically integral **normal** projective varieties (no `[Smooth π]`) with
+     `HasGeometricEtaleOpen π f hf`, strictly for **curve targets** (`ClosedDimLeOne Y ∨ Y = univ`
+     over `K` and `ClosedDimLeOne Y_L ∨ Y_L = univ` over every extension `L/K`).
    - `smooth_pcf_polarized_curve_targets_schemeDML`,
-     `smooth_pcf_polarized_curve_targets_fieldDML`: smooth PCF polarized specialization
+     `smooth_pcf_polarized_curve_targets_fieldDML`: smooth PCF polarized curve-target specialization
      (`main.tex` ll. 214–215).
 -/
 
@@ -609,16 +623,17 @@ theorem polarized_dominant_of_isProjective {K : Type} [Field K] [CharZero K] {X 
     exact ι.isClosedMap _ hp_closed_C
 
 /-- The geometric open-étale boundary hypothesis (`eq:open` of `main.tex`, Theorem 1.7):
-over an algebraic closure `AlgebraicClosure K`, there is a proper closed subset `B ⊂ geom π`
-such that `f_Ω(B) ⊂ B` and `f_Ω : f_Ω⁻¹(geom π \ B) → geom π \ B` is finite étale. -/
+`f : X ⟶ X` is finite and over an algebraic closure `AlgebraicClosure K` there is a proper closed
+subset `B ⊂ geom π` such that `f_Ω(B) ⊂ B` and `f` is étale at `geomProj π z` for every
+`z ∈ f_Ω⁻¹(geom π \ B)`. -/
 def HasGeometricEtaleOpen {K : Type} [Field K] {X : Scheme.{0}}
     (π : X ⟶ Sp K) (f : X ⟶ X) (hf : f ≫ π = π) : Prop :=
   let f_Ω : geom π ⟶ geom π := Extension.baseMap π f hf (geomBase K)
-  IsFinite f_Ω ∧
+  IsFinite f ∧
   ∃ B : Set (geom π),
     IsClosed B ∧ B ≠ univ ∧
     (∀ z : geom π, z ∈ B → ∀ n : ℕ, (⇑f_Ω)^[n] z ∈ B) ∧
-    (∀ z : geom π, f_Ω z ∉ B → f_Ω.EtaleAt z)
+    (∀ z : geom π, f_Ω z ∉ B → f.EtaleAt (geomProj π z))
 
 end PolarizedNormalHelpers
 
@@ -2267,20 +2282,768 @@ closed subset contained in `Y` has height `≤ 1`. -/
 def ClosedDimLeOne {X : Scheme.{0}} (Y : Set X) : Prop :=
   ∀ Z : IrreducibleCloseds X, (Z : Set X) ⊆ Y → Order.height Z ≤ 1
 
-/-- **Faithful, non-circular arithmetic-geometry reduction interface for Theorem 1.7**
-(`main.tex` §4, ll. 705–707, 955–1075):
-for any orbit `x` visiting a proper closed subset `Y ⊂ X` infinitely often without eventual
-periodicity, the §4 spreading-out, compactness/diagonal extraction, Northcott, and `lem:tame`
-construction produces:
-- a prime `p > 2`, finite field `k` of characteristic `p`, cycle length `q > 0`;
+/-- **Unconditional base-change invariance of `HasGeometricEtaleOpen` (`eq:open`)**:
+for any field extension `e : Sp L ⟶ Sp K`, embedding `AlgebraicClosure K` and `AlgebraicClosure L`
+into a common algebraically closed field `AlgebraicClosure L` pulls back the closed proper
+forward-invariant étale-open boundary `B` on `geom π` to a closed proper forward-invariant
+étale-open boundary `B_L` on `geom (pullback.snd π e)`. -/
+theorem hasGeometricEtaleOpen_of_baseChange {K : Type} [Field K] {X : Scheme.{0}}
+    (π : X ⟶ Sp K) (f : X ⟶ X) (hf : f ≫ π = π)
+    (hopen : HasGeometricEtaleOpen π f hf)
+    (L : Type) [Field L] (e : Sp L ⟶ Sp K) :
+    HasGeometricEtaleOpen (pullback.snd π e) (Extension.baseMap π f hf e)
+      (Extension.over π f hf e) := by
+  let Ω₁ := AlgebraicClosure K
+  let Ω₂ := AlgebraicClosure L
+  let e_ring : K →+* L := Sp.pre e
+  let : Algebra K Ω₂ := RingHom.toAlgebra ((algebraMap L Ω₂).comp e_ring)
+  let ι_alg : Ω₁ →ₐ[K] Ω₂ := IsAlgClosed.lift (R := K) (S := Ω₁) (M := Ω₂)
+  let ι : Ω₁ →+* Ω₂ := ι_alg.toRingHom
+  have hι_comm : (algebraMap L Ω₂).comp e_ring = ι.comp (algebraMap K Ω₁) := by
+    ext k
+    exact (ι_alg.commutes k).symm
+  let φ : Sp Ω₂ ⟶ Sp Ω₁ := Sp.map ι
+  have hφ_base : φ ≫ geomBase K = geomBase L ≫ e := by
+    have he_eq : Sp.map e_ring = e := by
+      change Sp.map (Sp.pre e) = e
+      exact Scheme.Spec.map_preimage e
+    rw [← he_eq]
+    change Sp.map ι ≫ Sp.map (algebraMap K Ω₁) = Sp.map (algebraMap L Ω₂) ≫ Sp.map e_ring
+    rw [← Sp.map_comp, ← Sp.map_comp, hι_comm]
+  let X_L := pullback π e
+  let π_L : X_L ⟶ Sp L := pullback.snd π e
+  let f_L : X_L ⟶ X_L := Extension.baseMap π f hf e
+  let hf_L : f_L ≫ π_L = π_L := Extension.over π f hf e
+  let j_K : geom π ⟶ X := geomProj π
+  let q_K : geom π ⟶ Sp Ω₁ := geomπ π
+  let g_K : geom π ⟶ geom π := Extension.baseMap π f hf (geomBase K)
+  let j_L : geom π_L ⟶ X_L := geomProj π_L
+  let q_L : geom π_L ⟶ Sp Ω₂ := geomπ π_L
+  let g_L : geom π_L ⟶ geom π_L := Extension.baseMap π_L f_L hf_L (geomBase L)
+  let sq_K : IsPullback j_K q_K π (geomBase K) := .of_hasPullback ..
+  let sq_L : IsPullback j_L q_L π_L (geomBase L) := .of_hasPullback ..
+  let sq_e : IsPullback (pullback.fst π e) π_L π e := .of_hasPullback ..
+  have sq_LK : IsPullback (j_L ≫ pullback.fst π e) q_L π (φ ≫ geomBase K) := by
+    rw [hφ_base]
+    exact sq_L.paste_horiz sq_e
+  let ψ : geom π_L ⟶ geom π :=
+    sq_K.lift (j_L ≫ pullback.fst π e) (q_L ≫ φ) (by rw [sq_LK.w, Category.assoc])
+  have hψ_j : ψ ≫ j_K = j_L ≫ pullback.fst π e := sq_K.lift_fst _ _ _
+  have hψ_q : ψ ≫ q_K = q_L ≫ φ := sq_K.lift_snd _ _ _
+  have sq_ψ : IsPullback ψ q_L q_K φ := by
+    refine ⟨⟨hψ_q⟩, ⟨PullbackCone.IsLimit.mk _
+      (fun s => sq_LK.lift (s.fst ≫ j_K) s.snd (by
+        calc (s.fst ≫ j_K) ≫ π = s.fst ≫ (j_K ≫ π) := Category.assoc _ _ _
+          _ = (s.fst ≫ q_K) ≫ geomBase K := by rw [sq_K.w, Category.assoc]
+          _ = (s.snd ≫ φ) ≫ geomBase K := by rw [s.condition]
+          _ = s.snd ≫ (φ ≫ geomBase K) := Category.assoc _ _ _))
+      (fun s => sq_K.hom_ext
+        (by rw [Category.assoc, hψ_j, sq_LK.lift_fst])
+        (by rw [Category.assoc, hψ_q, sq_LK.lift_snd_assoc, s.condition]))
+      (fun s => sq_LK.lift_snd _ _ _)
+      (fun s m hm1 hm2 => sq_LK.hom_ext
+        (by
+          calc m ≫ (j_L ≫ pullback.fst π e) = (m ≫ ψ) ≫ j_K := by rw [Category.assoc, hψ_j]
+            _ = s.fst ≫ j_K := by rw [hm1]
+            _ = sq_LK.lift (s.fst ≫ j_K) s.snd _ ≫ (j_L ≫ pullback.fst π e) :=
+                (sq_LK.lift_fst _ _ _).symm)
+        (by rw [hm2, sq_LK.lift_snd]))⟩⟩
+  have hψ_g : ψ ≫ g_K = g_L ≫ ψ := by
+    apply sq_K.hom_ext
+    · calc (ψ ≫ g_K) ≫ j_K = ψ ≫ (g_K ≫ j_K) := Category.assoc _ _ _
+        _ = ψ ≫ (j_K ≫ f) := by rw [(Extension.square π f hf (geomBase K)).w]
+        _ = (ψ ≫ j_K) ≫ f := (Category.assoc _ _ _).symm
+        _ = (j_L ≫ pullback.fst π e) ≫ f := by rw [hψ_j]
+        _ = j_L ≫ (pullback.fst π e ≫ f) := Category.assoc _ _ _
+        _ = j_L ≫ (f_L ≫ pullback.fst π e) := by rw [(Extension.square π f hf e).w]
+        _ = (j_L ≫ f_L) ≫ pullback.fst π e := (Category.assoc _ _ _).symm
+        _ = (g_L ≫ j_L) ≫ pullback.fst π e := by rw [(Extension.square π_L f_L hf_L (geomBase L)).w]
+        _ = g_L ≫ (j_L ≫ pullback.fst π e) := Category.assoc _ _ _
+        _ = g_L ≫ (ψ ≫ j_K) := by rw [← hψ_j]
+        _ = (g_L ≫ ψ) ≫ j_K := (Category.assoc _ _ _).symm
+    · calc (ψ ≫ g_K) ≫ q_K = ψ ≫ (g_K ≫ q_K) := Category.assoc _ _ _
+        _ = ψ ≫ q_K := by rw [Extension.over π f hf (geomBase K)]
+        _ = q_L ≫ φ := hψ_q
+        _ = (g_L ≫ q_L) ≫ φ := by rw [Extension.over π_L f_L hf_L (geomBase L)]
+        _ = g_L ≫ (q_L ≫ φ) := Category.assoc _ _ _
+        _ = g_L ≫ (ψ ≫ q_K) := by rw [← hψ_q]
+        _ = (g_L ≫ ψ) ≫ q_K := (Category.assoc _ _ _).symm
+  have hsurj_φ : AlgebraicGeometry.Surjective φ := ⟨fun y =>
+    ⟨⟨⊥, Ideal.isPrime_bot⟩, by
+      have hp1 : y.asIdeal = ⊥ := by
+        ext a
+        simp only [Ideal.mem_bot]
+        refine ⟨fun ha => ?_, fun h => h ▸ y.asIdeal.zero_mem⟩
+        by_contra ha0
+        exact y.isPrime.ne_top (Ideal.eq_top_of_isUnit_mem _ ha (isUnit_iff_ne_zero.mpr ha0))
+      apply PrimeSpectrum.ext
+      change Ideal.comap ι ⊥ = y.asIdeal
+      rw [Ideal.comap_bot_of_injective ι ι.injective, hp1]⟩⟩
+  have hsurj_ψ : AlgebraicGeometry.Surjective ψ :=
+    MorphismProperty.of_isPullback sq_ψ.flip hsurj_φ
+  obtain ⟨hfin_f, B, hB_cl, hB_ne, hB_inv, hB_et⟩ := hopen
+  have hfin_L : IsFinite f_L :=
+    MorphismProperty.of_isPullback (Extension.square π f hf e) hfin_f
+  refine ⟨hfin_L, ψ ⁻¹' B, hB_cl.preimage ψ.continuous, ?_, ?_, ?_⟩
+  · intro huniv
+    apply hB_ne
+    rw [eq_univ_iff_forall]
+    intro w
+    obtain ⟨v, hv⟩ := hsurj_ψ.surj w
+    have : v ∈ ψ ⁻¹' B := by rw [huniv]; trivial
+    rw [← hv]
+    exact this
+  · intro z hz n
+    have hiter : ∀ m : ℕ, ψ ((⇑g_L)^[m] z) = (⇑g_K)^[m] (ψ z) := by
+      intro m
+      induction m with
+      | zero => rfl
+      | succ m ih =>
+        rw [Function.iterate_succ_apply', Function.iterate_succ_apply']
+        have hstep : ψ (g_L ((⇑g_L)^[m] z)) = g_K (ψ ((⇑g_L)^[m] z)) := by
+          rw [← Scheme.Hom.comp_apply, ← Scheme.Hom.comp_apply, hψ_g]
+        rw [hstep, ih]
+    rw [Set.mem_preimage, hiter n]
+    exact hB_inv (ψ z) hz n
+  · intro z hz
+    have hψz : g_K (ψ z) ∉ B := by
+      intro hmem
+      apply hz
+      change g_L z ∈ ψ ⁻¹' B
+      rw [Set.mem_preimage, ← Scheme.Hom.comp_apply, ← hψ_g, Scheme.Hom.comp_apply]
+      exact hmem
+    have hf_et : f.EtaleAt (pullback.fst π e (j_L z)) := by
+      rw [← Scheme.Hom.comp_apply, ← hψ_j, Scheme.Hom.comp_apply]
+      exact hB_et (ψ z) hψz
+    have hfL_et : f_L.EtaleAt (j_L z) :=
+      Scheme.Hom.EtaleAt.baseChange (Extension.square π f hf e) hf_et
+    dsimp only [j_L] at hfL_et
+    exact hfL_et
+
+private lemma morphismIterate_apply_eq_iterate {X : Scheme.{0}} (f : X ⟶ X) :
+    ∀ (k : ℕ) (y : X), (⇑(morphismIterate f k)) y = (⇑f)^[k] y
+  | 0, _ => rfl
+  | k + 1, y => by
+    rw [morphismIterate, Scheme.Hom.comp_apply, morphismIterate_apply_eq_iterate f k,
+      Function.iterate_succ_apply']
+
+/-- **Unconditional iterate invariance of `HasGeometricEtaleOpen` (`eq:open`)**:
+if `f : X ⟶ X` is a polarized endomorphism (`1 ≤ topologicalKrullDim X`) of a geometrically
+integral projective variety with `HasGeometricEtaleOpen π f hf`, then for every `k > 0` the
+iterate `morphismIterate f k` also satisfies `HasGeometricEtaleOpen`, with forward-invariant
+proper closed boundary `B_k = ⋃_{j < k} ((⇑f_Ω)^[j]) ⁻¹' B`. -/
+theorem hasGeometricEtaleOpen_iterate {K : Type} [Field K] [CharZero K] {X : Scheme.{0}}
+    (π : X ⟶ Sp K) [IsProjective π] [GeometricallyIntegral π]
+    (hdim_pos : 1 ≤ topologicalKrullDim X)
+    (f : X ⟶ X) (hf : f ≫ π = π)
+    {H : X.Line} (hH : H.IsAmple) {d : ℕ} (hd : 0 < d)
+    (hpol : (f.lineMap H).Isomorphic (H ^ (d : ℤ)))
+    (hopen : HasGeometricEtaleOpen π f hf)
+    {k : ℕ} (hk : 0 < k) :
+    HasGeometricEtaleOpen π (morphismIterate f k) (iterate_over f π hf k) := by
+  let Ω := AlgebraicClosure K
+  let j : geom π ⟶ X := geomProj π
+  let f_Ω : geom π ⟶ geom π := Extension.baseMap π f hf (geomBase K)
+  let sq : IsPullback j (geomπ π) π (geomBase K) := .of_hasPullback ..
+  have hΩ_int : GeometricallyIntegral (geomπ π) := MorphismProperty.of_isPullback sq inferInstance
+  have : AlgebraicGeometry.IsIntegral (geom π) := GeometricallyIntegral.isIntegral_of_subsingleton (geomπ π)
+  have hdom : IsDominant f := polarized_dominant_of_isProjective π hdim_pos f hf hH hd hpol
+  have hprop_π : IsProper π := IsProjective.isProper π
+  have : IsProper (f ≫ π) := by rw [hf]; exact hprop_π
+  have : IsProper f := IsProper.of_comp f π
+  have hsurj_f : AlgebraicGeometry.Surjective f := ⟨by
+    have hcl : IsClosed (Set.range f) := f.isClosedMap.isClosed_range
+    have hdense : closure (Set.range f) = Set.univ := denseRange_iff_closure_range.mp hdom.denseRange
+    have hrange : Set.range f = Set.univ := hcl.closure_eq.symm.trans hdense
+    exact Set.range_eq_univ.mp hrange⟩
+  have hsurj_Ω : AlgebraicGeometry.Surjective f_Ω :=
+    MorphismProperty.of_isPullback (Extension.square π f hf (geomBase K)) hsurj_f
+  have hsurj_iter : ∀ m : ℕ, AlgebraicGeometry.Surjective (morphismIterate f_Ω m) := by
+    intro m
+    induction m with
+    | zero => exact ⟨fun y => ⟨y, rfl⟩⟩
+    | succ m ih =>
+      refine ⟨fun y => ?_⟩
+      obtain ⟨z, rfl⟩ := hsurj_Ω.surj y
+      obtain ⟨w, rfl⟩ := ih.surj z
+      exact ⟨w, rfl⟩
+  have hbase_iter_all : ∀ n : ℕ,
+      Extension.baseMap π (morphismIterate f n) (iterate_over f π hf n) (geomBase K) =
+      morphismIterate f_Ω n := by
+    intro n
+    induction n with
+    | zero =>
+      apply sq.hom_ext
+      · have h0 : morphismIterate f 0 = 𝟙 X := rfl
+        have h0Ω : morphismIterate f_Ω 0 = 𝟙 (geom π) := rfl
+        calc Extension.baseMap π (morphismIterate f 0) (iterate_over f π hf 0) (geomBase K) ≫ j
+            = j ≫ morphismIterate f 0 :=
+              (Extension.square π (morphismIterate f 0) (iterate_over f π hf 0) (geomBase K)).w.symm
+          _ = j ≫ 𝟙 X := by rw [h0]
+          _ = j := Category.comp_id j
+          _ = morphismIterate f_Ω 0 ≫ j := by rw [h0Ω, Category.id_comp]
+      · change Extension.baseMap π (morphismIterate f 0) (iterate_over f π hf 0) (geomBase K) ≫
+            pullback.snd π (geomBase K) = pullback.snd π (geomBase K)
+        rw [Extension.over]
+    | succ n ihn =>
+      have hstep :
+          Extension.baseMap π (morphismIterate f (n + 1)) (iterate_over f π hf (n + 1)) (geomBase K) =
+          Extension.baseMap π (morphismIterate f n) (iterate_over f π hf n) (geomBase K) ≫ f_Ω := by
+        apply sq.hom_ext
+        · have hsq1 := (Extension.square π (morphismIterate f (n + 1))
+            (iterate_over f π hf (n + 1)) (geomBase K)).w.symm
+          have hsq2 := (Extension.square π f hf (geomBase K)).w.symm
+          have hsq3 := (Extension.square π (morphismIterate f n)
+            (iterate_over f π hf n) (geomBase K)).w.symm
+          calc Extension.baseMap π (morphismIterate f (n + 1)) (iterate_over f π hf (n + 1)) (geomBase K) ≫ j
+              = j ≫ morphismIterate f (n + 1) := hsq1
+            _ = j ≫ (morphismIterate f n ≫ f) := by rw [← morphismIterate]
+            _ = (j ≫ morphismIterate f n) ≫ f := (Category.assoc _ _ _).symm
+            _ = (Extension.baseMap π (morphismIterate f n) (iterate_over f π hf n) (geomBase K) ≫ j) ≫ f := by
+                rw [← hsq3]
+            _ = Extension.baseMap π (morphismIterate f n) (iterate_over f π hf n) (geomBase K) ≫ (j ≫ f) :=
+                Category.assoc _ _ _
+            _ = Extension.baseMap π (morphismIterate f n) (iterate_over f π hf n) (geomBase K) ≫ (f_Ω ≫ j) := by
+                rw [← hsq2]
+            _ = (Extension.baseMap π (morphismIterate f n) (iterate_over f π hf n) (geomBase K) ≫ f_Ω) ≫ j :=
+                (Category.assoc _ _ _).symm
+        · change Extension.baseMap π (morphismIterate f (n + 1)) (iterate_over f π hf (n + 1)) (geomBase K) ≫
+              pullback.snd π (geomBase K) =
+            (Extension.baseMap π (morphismIterate f n) (iterate_over f π hf n) (geomBase K) ≫ f_Ω) ≫
+              pullback.snd π (geomBase K)
+          rw [Category.assoc, Extension.over π f hf (geomBase K),
+            Extension.over π (morphismIterate f (n + 1)) (iterate_over f π hf (n + 1)) (geomBase K),
+            Extension.over π (morphismIterate f n) (iterate_over f π hf n) (geomBase K)]
+      rw [hstep, ihn, morphismIterate]
+  obtain ⟨hfin_f, B, hB_cl, hB_ne, hB_inv, hB_et⟩ := hopen
+  let B_k : Set (geom π) := ⋃ i ∈ Finset.range k, (⇑(morphismIterate f_Ω i)) ⁻¹' B
+  have hBk_cl : IsClosed B_k :=
+    isClosed_biUnion_finset fun i _ => hB_cl.preimage (morphismIterate f_Ω i).continuous
+  have hBk_ne : B_k ≠ univ := by
+    intro huniv
+    have hV_ne : (⋂ i ∈ Finset.range k, ((⇑(morphismIterate f_Ω i)) ⁻¹' B)ᶜ).Nonempty := by
+      have hopen_i : ∀ i : ℕ, IsOpen (((⇑(morphismIterate f_Ω i)) ⁻¹' B)ᶜ) :=
+        fun i => (hB_cl.preimage (morphismIterate f_Ω i).continuous).isOpen_compl
+      have hne_i : ∀ i : ℕ, (((⇑(morphismIterate f_Ω i)) ⁻¹' B)ᶜ).Nonempty := by
+        intro i
+        rw [Set.nonempty_compl]
+        intro hfull
+        apply hB_ne
+        rw [eq_univ_iff_forall]
+        intro w
+        obtain ⟨v, hv⟩ := (hsurj_iter i).surj w
+        have : v ∈ (⇑(morphismIterate f_Ω i)) ⁻¹' B := by rw [hfull]; trivial
+        rw [← hv]
+        exact this
+      have hfin_inter : ∀ (s : Finset ℕ), s.Nonempty →
+          (⋂ i ∈ s, ((⇑(morphismIterate f_Ω i)) ⁻¹' B)ᶜ).Nonempty := by
+        intro s
+        induction s using Finset.induction_on with
+        | empty => intro h; exact absurd h Finset.not_nonempty_empty
+        | @insert a s ha ih =>
+          intro _
+          by_cases hs : s.Nonempty
+          · obtain ⟨x₁, hx₁⟩ := hne_i a
+            obtain ⟨x₂, hx₂⟩ := ih hs
+            obtain ⟨x, _, hx1, hx2⟩ := (IrreducibleSpace.isIrreducible_univ (geom π)).isPreirreducible
+                (((⇑(morphismIterate f_Ω a)) ⁻¹' B)ᶜ)
+                (⋂ i ∈ s, ((⇑(morphismIterate f_Ω i)) ⁻¹' B)ᶜ)
+                (hopen_i a)
+                (isOpen_biInter_finset fun i _ => hopen_i i)
+                ⟨x₁, Set.mem_univ x₁, hx₁⟩
+                ⟨x₂, Set.mem_univ x₂, hx₂⟩
+            exact ⟨x, Set.mem_iInter₂.mpr fun i hi => by
+              rcases Finset.mem_insert.mp hi with rfl | his
+              · exact hx1
+              · exact Set.mem_iInter₂.mp hx2 i his⟩
+          · rw [Finset.not_nonempty_iff_eq_empty] at hs
+            subst hs
+            simpa using hne_i a
+      exact hfin_inter (Finset.range k) ⟨0, Finset.mem_range.mpr hk⟩
+    obtain ⟨w, hw⟩ := hV_ne
+    have : w ∈ B_k := by rw [huniv]; trivial
+    rw [Set.mem_iUnion₂] at this
+    obtain ⟨i, hi, hwi⟩ := this
+    exact (Set.mem_iInter₂.mp hw i hi) hwi
+  have hBk_inv : ∀ z : geom π, z ∈ B_k → ∀ n : ℕ, (⇑(morphismIterate (morphismIterate f_Ω k) n)) z ∈ B_k := by
+    have hcomm_it : ∀ m w, f_Ω ((morphismIterate f_Ω m) w) = (morphismIterate f_Ω m) (f_Ω w) := by
+      intro m
+      induction m with
+      | zero => intro w; rfl
+      | succ m ihm =>
+        intro w
+        rw [morphismIterate, Scheme.Hom.comp_apply, Scheme.Hom.comp_apply, ihm w]
+    have hstep : ∀ z : geom π, z ∈ B_k → f_Ω z ∈ B_k := by
+      intro z hz
+      rw [Set.mem_iUnion₂] at hz ⊢
+      obtain ⟨i, hi, hzi⟩ := hz
+      have hilt : i < k := Finset.mem_range.mp hi
+      cases i with
+      | zero =>
+        refine ⟨0, Finset.mem_range.mpr hk, ?_⟩
+        have h1 : (⇑f_Ω)^[1] z ∈ B := hB_inv z hzi 1
+        rw [Function.iterate_one] at h1
+        exact h1
+      | succ i' =>
+        refine ⟨i', Finset.mem_range.mpr (by omega), ?_⟩
+        change (morphismIterate f_Ω (i' + 1)) z ∈ B at hzi
+        rw [morphismIterate, Scheme.Hom.comp_apply, hcomm_it] at hzi
+        exact hzi
+    have hiter1 : ∀ m : ℕ, ∀ z : geom π, z ∈ B_k → (⇑f_Ω)^[m] z ∈ B_k := by
+      intro m
+      induction m with
+      | zero => intro z hz; exact hz
+      | succ m ihm =>
+        intro z hz
+        rw [Function.iterate_succ_apply']
+        exact hstep _ (ihm z hz)
+    intro z hz n
+    have hmul : (⇑(morphismIterate (morphismIterate f_Ω k) n)) z = (⇑f_Ω)^[k * n] z := by
+      have h1 : ∀ m w, (⇑(morphismIterate (morphismIterate f_Ω k) m)) w =
+          (⇑(morphismIterate f_Ω k))^[m] w := by
+        intro m
+        induction m with
+        | zero => intro w; rfl
+        | succ m ihm =>
+          intro w
+          rw [morphismIterate, Scheme.Hom.comp_apply, ihm, Function.iterate_succ_apply']
+      have h2 : ∀ m w, (⇑(morphismIterate f_Ω k))^[m] w = (⇑f_Ω)^[k * m] w := by
+        intro m
+        induction m with
+        | zero => intro w; rfl
+        | succ m ihm =>
+          intro w
+          rw [Function.iterate_succ_apply', ihm, morphismIterate_apply_eq_iterate,
+            ← Function.iterate_add_apply]
+          congr 1; ring
+      rw [h1 n z, h2 n z]
+    rw [hmul]
+    exact hiter1 (k * n) z hz
+  have hBk_et : ∀ z : geom π, (morphismIterate f_Ω k) z ∉ B_k →
+      (morphismIterate f k).EtaleAt (geomProj π z) := by
+    intro z hz
+    have hj_iter : ∀ m : ℕ, j ((⇑f_Ω)^[m] z) = (⇑f)^[m] (j z) := by
+      intro m
+      induction m with
+      | zero => rfl
+      | succ m ihm =>
+        rw [Function.iterate_succ_apply', Function.iterate_succ_apply']
+        have hstep : j (f_Ω ((⇑f_Ω)^[m] z)) = f (j ((⇑f_Ω)^[m] z)) := by
+          rw [← Scheme.Hom.comp_apply, ← Scheme.Hom.comp_apply,
+            (Extension.square π f hf (geomBase K)).w]
+        rw [hstep, ihm]
+    have hstep_et : ∀ m : ℕ, m < k → f.EtaleAt (j ((⇑f_Ω)^[m] z)) := by
+      intro m hm
+      apply hB_et
+      intro hmem
+      apply hz
+      rw [Set.mem_iUnion₂]
+      refine ⟨k - 1 - m, Finset.mem_range.mpr (by omega), ?_⟩
+      have h1 : (⇑(morphismIterate f_Ω (k - 1 - m))) ((morphismIterate f_Ω k) z) =
+          (⇑f_Ω)^[k - 1 - m + (k - 1 - m)] ((⇑f_Ω)^[m + 1] z) := by
+        rw [morphismIterate_apply_eq_iterate, morphismIterate_apply_eq_iterate,
+          ← Function.iterate_add_apply]
+        have hk_eq : k - 1 - m + k = k - 1 - m + (k - 1 - m + (m + 1)) := by omega
+        rw [hk_eq]
+        simp only [Function.iterate_add_apply]
+      have h2 : (⇑f_Ω)^[m + 1] z = f_Ω ((⇑f_Ω)^[m] z) := Function.iterate_succ_apply' (⇑f_Ω) m z
+      rw [Set.mem_preimage, h1, h2]
+      exact hB_inv _ hmem (k - 1 - m + (k - 1 - m))
+    have het_id : Scheme.Hom.EtaleAt (𝟙 X) (j z) :=
+      ⟨⟨⊤, trivial, by rw [Category.comp_id]; infer_instance⟩,
+        by
+          change (Scheme.Hom.stalkMap (𝟙 X) (j z)).hom.FormallyEtale
+          rw [Scheme.Hom.stalkMap_id]
+          change (𝟙 (X.presheaf.stalk (j z))).hom.FormallyEtale
+          exact RingHom.FormallyEtale.of_bijective Function.bijective_id⟩
+    have het_iter : ∀ m : ℕ, m ≤ k → (morphismIterate f m).EtaleAt (j z) := by
+      intro m
+      induction m with
+      | zero => intro _; exact het_id
+      | succ m ihm =>
+        intro hmk
+        rw [morphismIterate]
+        have h1 : (morphismIterate f m).EtaleAt (j z) := ihm (by omega)
+        have h2 : f.EtaleAt ((morphismIterate f m) (j z)) := by
+          rw [morphismIterate_apply_eq_iterate, ← hj_iter m]
+          exact hstep_et m (by omega)
+        exact h1.comp h2
+    exact het_iter k le_rfl
+  have hfin_iter : ∀ m : ℕ, IsFinite (morphismIterate f m) := by
+    intro m
+    induction m with
+    | zero => change IsFinite (𝟙 X); infer_instance
+    | succ m ihm =>
+      rw [morphismIterate]
+      exact MorphismProperty.comp_mem (W := @IsFinite) (morphismIterate f m) f ihm hfin_f
+  have hstep_Bk : ∀ z : geom π, z ∈ B_k → f_Ω z ∈ B_k := by
+    intro z hz
+    have hcomm_it : ∀ m w, f_Ω ((morphismIterate f_Ω m) w) = (morphismIterate f_Ω m) (f_Ω w) := by
+      intro m
+      induction m with
+      | zero => intro w; rfl
+      | succ m ihm =>
+        intro w
+        rw [morphismIterate, Scheme.Hom.comp_apply, Scheme.Hom.comp_apply, ihm w]
+    rw [Set.mem_iUnion₂] at hz ⊢
+    obtain ⟨i, hi, hzi⟩ := hz
+    have hilt : i < k := Finset.mem_range.mp hi
+    cases i with
+    | zero =>
+      refine ⟨0, Finset.mem_range.mpr hk, ?_⟩
+      have h1 : (⇑f_Ω)^[1] z ∈ B := hB_inv z hzi 1
+      rw [Function.iterate_one] at h1
+      exact h1
+    | succ i' =>
+      refine ⟨i', Finset.mem_range.mpr (by omega), ?_⟩
+      change (morphismIterate f_Ω (i' + 1)) z ∈ B at hzi
+      rw [morphismIterate, Scheme.Hom.comp_apply, hcomm_it] at hzi
+      exact hzi
+  have hiter1 : ∀ m : ℕ, ∀ w : geom π, w ∈ B_k → (⇑f_Ω)^[m] w ∈ B_k := by
+    intro m
+    induction m with
+    | zero => intro w hw; exact hw
+    | succ m ihm =>
+      intro w hw
+      rw [Function.iterate_succ_apply']
+      exact hstep_Bk _ (ihm w hw)
+  have hinv_iter : ∀ z : geom π, z ∈ B_k → ∀ n : ℕ,
+      (⇑(Extension.baseMap π (morphismIterate f k) (iterate_over f π hf k) (geomBase K)))^[n] z ∈ B_k := by
+    intro z hz n
+    have hmul : ∀ m w, (⇑(morphismIterate f_Ω k))^[m] w = (⇑f_Ω)^[k * m] w := by
+      intro m
+      induction m with
+      | zero => intro w; rfl
+      | succ m ihm =>
+        intro w
+        rw [Function.iterate_succ_apply', ihm, morphismIterate_apply_eq_iterate,
+          ← Function.iterate_add_apply]
+        congr 1; ring
+    rw [hbase_iter_all k, hmul n z]
+    exact hiter1 (k * n) z hz
+  have het_iter : ∀ z : geom π,
+      (Extension.baseMap π (morphismIterate f k) (iterate_over f π hf k) (geomBase K)) z ∉ B_k →
+      (morphismIterate f k).EtaleAt (geomProj π z) := by
+    intro z hz
+    rw [hbase_iter_all k] at hz
+    exact hBk_et z hz
+  exact ⟨hfin_iter k, B_k, hBk_cl, hBk_ne, hinv_iter, het_iter⟩
+
+/-- On an irreducible scheme `X` with a surjective closed endomorphism `f : X ⟶ X`, if `x` has a
+dense orbit (`DML.hull (⇑f) x = univ`), then every arithmetic progression
+`n ↦ (⇑(morphismIterate f k))^[n] ((⇑f)^[m] x)` with `0 < k` is also dense in `X`. -/
+theorem hull_iterate_eq_univ_of_dense {X : Scheme.{0}} [IrreducibleSpace X]
+    (f : X ⟶ X) (hsurj : AlgebraicGeometry.Surjective f) (hcl_f : IsClosedMap f) (x : X)
+    (hdense : DML.hull (⇑f) x = univ)
+    {k : ℕ} (hk : 0 < k) (m : ℕ) :
+    DML.hull (⇑(morphismIterate f k)) ((⇑f)^[m] x) = univ := by
+  have hsurj_iter_f : ∀ t : ℕ, Function.Surjective ((⇑f)^[t]) := by
+    intro t
+    induction t with
+    | zero => exact Function.surjective_id
+    | succ t iht =>
+      intro y
+      obtain ⟨z, rfl⟩ := hsurj.surj y
+      obtain ⟨w, rfl⟩ := iht z
+      exact ⟨w, Function.iterate_succ_apply' (⇑f) t w⟩
+  have hmul_it : ∀ u : ℕ, ∀ y : X, ((⇑(morphismIterate f k))^[u]) y = (⇑f)^[k * u] y := by
+    intro u
+    induction u with
+    | zero => intro y; rfl
+    | succ u ihu =>
+      intro y
+      rw [Function.iterate_succ_apply', ihu, morphismIterate_apply_eq_iterate,
+        ← Function.iterate_add_apply]
+      congr 1; ring
+  have hcl_iter : ∀ t : ℕ, IsClosedMap ((⇑f)^[t]) := by
+    intro t
+    induction t with
+    | zero => exact fun s hs => by simpa using hs
+    | succ t iht =>
+      rw [Function.iterate_succ']
+      exact hcl_f.comp iht
+  have himg_cl : ∀ (g : X → X) (_ : Continuous g) (_ : IsClosedMap g) (S : Set X),
+      g '' closure S = closure (g '' S) := fun g hg_cont hg_cl S => by
+    refine Subset.antisymm ?_ ?_
+    · rw [Set.image_subset_iff]
+      exact closure_minimal (fun y hy => subset_closure ⟨y, hy, rfl⟩)
+        (isClosed_closure.preimage hg_cont)
+    · exact closure_minimal (Set.image_mono subset_closure) (hg_cl _ isClosed_closure)
+  have hstep_one : ∀ j : ℕ, DML.hull (⇑(morphismIterate f k)) ((⇑f)^[j + 1] x) = univ →
+      DML.hull (⇑(morphismIterate f k)) ((⇑f)^[j] x) = univ := by
+    intro j hj
+    let g := (⇑f)^[k - 1]
+    have hg_cl : IsClosedMap g := hcl_iter (k - 1)
+    have hg_surj : Function.Surjective g := hsurj_iter_f (k - 1)
+    have himg_univ : g '' DML.hull (⇑(morphismIterate f k)) ((⇑f)^[j + 1] x) = univ := by
+      rw [hj, Set.image_univ, Set.range_eq_univ.mpr hg_surj]
+    have hcl_eq := himg_cl g (f.continuous.iterate (k - 1)) hg_cl
+      (Set.range fun n : ℕ => (⇑(morphismIterate f k))^[n] ((⇑f)^[j + 1] x))
+    change g '' DML.hull (⇑(morphismIterate f k)) ((⇑f)^[j + 1] x) =
+      closure (g '' Set.range fun n : ℕ => (⇑(morphismIterate f k))^[n] ((⇑f)^[j + 1] x)) at hcl_eq
+    rw [himg_univ] at hcl_eq
+    rw [eq_univ_iff_forall]
+    intro z
+    have hz : z ∈ closure (g '' Set.range fun n : ℕ => (⇑(morphismIterate f k))^[n] ((⇑f)^[j + 1] x)) := by
+      rw [← hcl_eq]; trivial
+    have hsub : g '' Set.range (fun n : ℕ => (⇑(morphismIterate f k))^[n] ((⇑f)^[j + 1] x)) ⊆
+        DML.hull (⇑(morphismIterate f k)) ((⇑f)^[j] x) := by
+      rintro _ ⟨_, ⟨n, rfl⟩, rfl⟩
+      refine subset_closure ⟨n + 1, ?_⟩
+      dsimp only [g]
+      have hL : (⇑f)^[k - 1] ((⇑(morphismIterate f k))^[n] ((⇑f)^[j + 1] x)) =
+          (⇑f)^[k - 1] ((⇑f)^[k * n] ((⇑f)^[j + 1] x)) := by rw [hmul_it n]
+      have hR : (⇑(morphismIterate f k))^[n + 1] ((⇑f)^[j] x) =
+          (⇑f)^[k * (n + 1)] ((⇑f)^[j] x) := hmul_it (n + 1) _
+      rw [hL, hR]
+      simp only [← Function.iterate_add_apply]
+      have hk1 : k * (n + 1) = k * n + k := Nat.mul_succ k n
+      have hk2 : k - 1 + 1 = k := Nat.sub_add_cancel hk
+      exact congrArg (fun m => (⇑f)^[m] x) (by omega)
+    exact (closure_minimal hsub isClosed_closure) hz
+  have hshift : ∀ (j M : ℕ), DML.hull (⇑(morphismIterate f k)) ((⇑f)^[j] x) = univ →
+      DML.hull (⇑(morphismIterate f k)) ((⇑f)^[j + k * M] x) = univ := by
+    intro j M hj
+    let t := k * M
+    let g := (⇑f)^[t]
+    have hg_cl : IsClosedMap g := hcl_iter t
+    have hg_surj : Function.Surjective g := hsurj_iter_f t
+    have hcl_eq := himg_cl g (f.continuous.iterate t) hg_cl
+      (Set.range fun n : ℕ => (⇑(morphismIterate f k))^[n] ((⇑f)^[j] x))
+    change g '' DML.hull (⇑(morphismIterate f k)) ((⇑f)^[j] x) =
+      closure (g '' Set.range fun n : ℕ => (⇑(morphismIterate f k))^[n] ((⇑f)^[j] x)) at hcl_eq
+    rw [hj, Set.image_univ, Set.range_eq_univ.mpr hg_surj] at hcl_eq
+    rw [eq_univ_iff_forall]
+    intro z
+    have hz : z ∈ closure (g '' Set.range fun n : ℕ => (⇑(morphismIterate f k))^[n] ((⇑f)^[j] x)) := by
+      rw [← hcl_eq]; trivial
+    have hsub : g '' Set.range (fun n : ℕ => (⇑(morphismIterate f k))^[n] ((⇑f)^[j] x)) ⊆
+        DML.hull (⇑(morphismIterate f k)) ((⇑f)^[j + t] x) := by
+      rintro _ ⟨_, ⟨n, rfl⟩, rfl⟩
+      refine subset_closure ⟨n, ?_⟩
+      dsimp only [g, t]
+      have hL : (⇑f)^[k * M] ((⇑(morphismIterate f k))^[n] ((⇑f)^[j] x)) =
+          (⇑f)^[k * M] ((⇑f)^[k * n] ((⇑f)^[j] x)) := by rw [hmul_it n]
+      have hR : (⇑(morphismIterate f k))^[n] ((⇑f)^[j + k * M] x) =
+          (⇑f)^[k * n] ((⇑f)^[j + k * M] x) := hmul_it n _
+      rw [hL, hR]
+      simp only [← Function.iterate_add_apply]
+      exact congrArg (fun m => (⇑f)^[m] x) (by ring)
+    exact (closure_minimal hsub isClosed_closure) hz
+  have hall_or_none : (∀ j : ℕ, DML.hull (⇑(morphismIterate f k)) ((⇑f)^[j] x) = univ) ∨
+      (∀ j : ℕ, DML.hull (⇑(morphismIterate f k)) ((⇑f)^[j] x) ≠ univ) := by
+    by_cases hex : ∃ j₀ : ℕ, DML.hull (⇑(morphismIterate f k)) ((⇑f)^[j₀] x) = univ
+    · left
+      obtain ⟨j₀, hj₀⟩ := hex
+      intro j
+      have hbig : DML.hull (⇑(morphismIterate f k)) ((⇑f)^[j₀ + k * (j + 1)] x) = univ :=
+        hshift j₀ (j + 1) hj₀
+      have hle : j ≤ j₀ + k * (j + 1) := by
+        have hkj : j + 1 ≤ k * (j + 1) := Nat.le_mul_of_pos_left (j + 1) hk
+        omega
+      have hdown : ∀ d : ℕ, DML.hull (⇑(morphismIterate f k)) ((⇑f)^[j + d] x) = univ →
+          DML.hull (⇑(morphismIterate f k)) ((⇑f)^[j] x) = univ := by
+        intro d
+        induction d with
+        | zero => intro h; exact h
+        | succ d ihd => intro h; exact ihd (hstep_one (j + d) h)
+      exact hdown (j₀ + k * (j + 1) - j) (by
+        rwa [Nat.add_sub_of_le hle])
+    · right
+      intro j hj
+      exact hex ⟨j, hj⟩
+  rcases hall_or_none with hall | hnone
+  · exact hall m
+  · by_contra hne
+    let U : Fin k → Set X := fun i => (DML.hull (⇑(morphismIterate f k)) ((⇑f)^[i.val] x))ᶜ
+    have hU_open : ∀ i : Fin k, IsOpen (U i) := fun i => isClosed_closure.isOpen_compl
+    have hU_ne : ∀ i : Fin k, (U i).Nonempty := fun i => by
+      rw [Set.nonempty_compl]
+      intro hfull
+      exact hnone i.val hfull
+    have hV_open : IsOpen (⋂ i : Fin k, U i) := isOpen_iInter_of_finite hU_open
+    have hV_ne : (⋂ i : Fin k, U i).Nonempty := by
+      have hfin : ∀ (s : Finset (Fin k)), s.Nonempty → (⋂ i ∈ s, U i).Nonempty := by
+        intro s
+        induction s using Finset.induction_on with
+        | empty => intro h; exact absurd h Finset.not_nonempty_empty
+        | @insert a s ha ih =>
+          intro _
+          by_cases hs : s.Nonempty
+          · obtain ⟨x₁, hx₁⟩ := hU_ne a
+            obtain ⟨x₂, hx₂⟩ := ih hs
+            obtain ⟨z, _, hz1, hz2⟩ := (IrreducibleSpace.isIrreducible_univ X).isPreirreducible
+                (U a) (⋂ i ∈ s, U i) (hU_open a)
+                (isOpen_biInter_finset fun i _ => hU_open i)
+                ⟨x₁, Set.mem_univ x₁, hx₁⟩
+                ⟨x₂, Set.mem_univ x₂, hx₂⟩
+            exact ⟨z, Set.mem_iInter₂.mpr fun i hi => by
+              rcases Finset.mem_insert.mp hi with rfl | his
+              · exact hz1
+              · exact Set.mem_iInter₂.mp hz2 i his⟩
+          · rw [Finset.not_nonempty_iff_eq_empty] at hs
+            subst hs
+            simpa using hU_ne a
+      obtain ⟨z, hz⟩ := hfin Finset.univ ⟨⟨0, hk⟩, Finset.mem_univ _⟩
+      exact ⟨z, Set.mem_iInter.mpr fun i => Set.mem_iInter₂.mp hz i (Finset.mem_univ i)⟩
+    obtain ⟨z, hz⟩ := hV_ne
+    have hz_cl : z ∈ closure (Set.range fun n : ℕ => (⇑f)^[n] x) := by
+      change z ∈ DML.hull (⇑f) x
+      rw [hdense]; trivial
+    have hmeet : ((⋂ i : Fin k, U i) ∩ Set.range fun n : ℕ => (⇑f)^[n] x).Nonempty := by
+      by_contra hempty
+      rw [Set.not_nonempty_iff_eq_empty] at hempty
+      have hsub : Set.range (fun n : ℕ => (⇑f)^[n] x) ⊆ (⋂ i : Fin k, U i)ᶜ := by
+        intro y hy
+        by_contra hnot
+        have : y ∈ (⋂ i : Fin k, U i) ∩ Set.range fun n : ℕ => (⇑f)^[n] x := ⟨by simpa using hnot, hy⟩
+        rw [hempty] at this
+        exact this
+      have hcl_sub : closure (Set.range fun n : ℕ => (⇑f)^[n] x) ⊆ (⋂ i : Fin k, U i)ᶜ :=
+        closure_minimal hsub hV_open.isClosed_compl
+      exact (hcl_sub hz_cl) hz
+    obtain ⟨_, hzV, ⟨n, rfl⟩⟩ := hmeet
+    let i : Fin k := ⟨n % k, Nat.mod_lt n hk⟩
+    have hni : n = k * (n / k) + i.val := (Nat.div_add_mod n k).symm
+    have hin : (⇑f)^[n] x ∈ DML.hull (⇑(morphismIterate f k)) ((⇑f)^[i.val] x) := by
+      refine subset_closure ⟨n / k, ?_⟩
+      dsimp only
+      rw [hmul_it (n / k), ← Function.iterate_add_apply, ← hni]
+    exact (Set.mem_iInter.mp hzV i) hin
+
+/-- Pulling back a closed subset of dimension `≤ 1` (`ClosedDimLeOne`) along an integral morphism
+(in particular any finite morphism) preserves `ClosedDimLeOne`. -/
+theorem closedDimLeOne_of_isIntegralHom {X Y : Scheme.{0}}
+    (ν : Y ⟶ X) [IsIntegralHom ν] {S : Set X} (hS_cl : IsClosed S) (hS : ClosedDimLeOne S) :
+    ClosedDimLeOne (ν ⁻¹' S) := by
+  intro Z' hZ'
+  let pt : IrreducibleCloseds Y → Y := fun Z => Z.isIrreducible.genericPoint
+  have hpt_cl : ∀ Z : IrreducibleCloseds Y, (Z : Set Y) = closure ({pt Z} : Set Y) :=
+    fun Z => (Z.isIrreducible.closure_genericPoint Z.isClosed).symm
+  have hpt_mem : ∀ Z : IrreducibleCloseds Y, pt Z ∈ Z := fun Z => by
+    change pt Z ∈ (Z : Set Y)
+    rw [hpt_cl Z]; exact subset_closure (Set.mem_singleton _)
+  have hstrict : ∀ y₀ y₁ : Y, y₀ < y₁ → ν y₀ < ν y₁ := by
+    intro y₀ y₁ hlt
+    refine lt_iff_le_not_ge.mpr ⟨Specializes.map hlt.le ν.continuous, fun hge => ?_⟩
+    have hins : Inseparable (ν y₁) (ν y₀) :=
+      Specializes.antisymm (Specializes.map hlt.le ν.continuous) hge
+    exact hlt.ne (DML.IntegralFibers.incomparable ν hlt.le hins.eq).symm
+  have hcl_gt : ∀ y₀ y₁ : Y, y₀ < y₁ →
+      (⟨closure ({ν y₀} : Set X), isIrreducible_singleton.closure, isClosed_closure⟩ :
+        IrreducibleCloseds X) <
+      ⟨closure ({ν y₁} : Set X), isIrreducible_singleton.closure, isClosed_closure⟩ := by
+    intro y₀ y₁ hlt
+    have hspec := hstrict y₀ y₁ hlt
+    refine lt_of_le_of_ne ?_ ?_
+    · have hmem : ν y₀ ∈ closure ({ν y₁} : Set X) := specializes_iff_mem_closure.mp hspec.le
+      exact closure_minimal (singleton_subset_iff.mpr hmem) isClosed_closure
+    · intro heq
+      have hsub : ν y₁ ∈ closure ({ν y₀} : Set X) := by
+        have hset : closure ({ν y₀} : Set X) = closure ({ν y₁} : Set X) :=
+          congrArg (fun Z : IrreducibleCloseds X => (Z : Set X)) heq
+        rw [hset]; exact subset_closure (Set.mem_singleton _)
+      have hrev : ν y₁ ≤ ν y₀ := specializes_iff_mem_closure.mpr hsub
+      exact (lt_iff_le_not_ge.mp hspec).2 hrev
+  rw [Order.height_le_iff]
+  intro p hp
+  have hpt_gt : ∀ Z₁ Z₂ : IrreducibleCloseds Y, Z₁ < Z₂ → pt Z₁ < pt Z₂ := by
+    intro Z₁ Z₂ hlt
+    have hmem : pt Z₁ ∈ closure ({pt Z₂} : Set Y) := by
+      rw [← hpt_cl Z₂]; exact hlt.le (hpt_mem Z₁)
+    have hspec : pt Z₁ ≤ pt Z₂ := specializes_iff_mem_closure.mpr hmem
+    refine lt_iff_le_not_ge.mpr ⟨hspec, fun heq => hlt.ne ?_⟩
+    have hmem2 : pt Z₂ ∈ Z₁ := by
+      change pt Z₂ ∈ (Z₁ : Set Y)
+      rw [hpt_cl Z₁]
+      exact specializes_iff_mem_closure.mp heq
+    have hZ2_sub : (Z₂ : Set Y) ⊆ (Z₁ : Set Y) := by
+      rw [hpt_cl Z₂]
+      exact closure_minimal (singleton_subset_iff.mpr hmem2) Z₁.isClosed
+    exact ((lt_iff_le_not_ge.mp hlt).2 hZ2_sub).elim
+  let q : LTSeries (IrreducibleCloseds X) :=
+    { length := p.length
+      toFun := fun i =>
+        ⟨closure ({ν (pt (p i))} : Set X), isIrreducible_singleton.closure, isClosed_closure⟩
+      step := fun i => hcl_gt (pt (p i.castSucc)) (pt (p i.succ)) (hpt_gt _ _ (p.step i)) }
+  have hZ_spec : ν (pt Z') ∈ S := hZ' (hpt_mem Z')
+  have hlast_le : q.last ≤ ⟨closure ({ν (pt Z')} : Set X),
+      isIrreducible_singleton.closure, isClosed_closure⟩ := by
+    have hp_mem : pt (p.last) ∈ closure ({pt Z'} : Set Y) := by
+      rw [← hpt_cl Z']
+      exact hp (hpt_mem _)
+    have hν_mem : ν (pt (p.last)) ∈ closure ({ν (pt Z')} : Set X) :=
+      specializes_iff_mem_closure.mp (Specializes.map (specializes_iff_mem_closure.mpr hp_mem) ν.continuous)
+    exact closure_minimal (singleton_subset_iff.mpr hν_mem) isClosed_closure
+  have hZ_sub : (⟨closure ({ν (pt Z')} : Set X), isIrreducible_singleton.closure, isClosed_closure⟩ :
+      IrreducibleCloseds X).carrier ⊆ S :=
+    closure_minimal (singleton_subset_iff.mpr hZ_spec) hS_cl
+  have h1 : Order.height q.last ≤ 1 :=
+    (Order.height_mono hlast_le).trans
+      (hS ⟨closure ({ν (pt Z')} : Set X), isIrreducible_singleton.closure, isClosed_closure⟩ hZ_sub)
+  have h2 : (p.length : ℕ∞) ≤ Order.height q.last :=
+    le_iSup₂_of_le q le_rfl le_rfl
+  exact h2.trans h1
+
+/-- Eventual periodicity along every arithmetic progression `n ↦ q * n + r` (`r : Fin q`, `q > 0`)
+implies full eventual periodicity of `A : ℕ → Prop`. -/
+theorem periodicTail_of_residues (A : ℕ → Prop) {q : ℕ} (hq : 0 < q)
+    (P : Fin q → ℕ) (hP_pos : ∀ r, 0 < P r)
+    (hev : ∀ r : Fin q, ∃ N : ℕ, ∀ n ≥ N, A (q * (n + P r) + r.val) ↔ A (q * n + r.val)) :
+    PeriodicTail A := by
+  choose N hN using hev
+  let P_tot : ℕ := ∏ r : Fin q, P r
+  have hP_tot_pos : 0 < P_tot := Finset.prod_pos fun r _ => hP_pos r
+  have hdvd : ∀ r : Fin q, P r ∣ P_tot := fun r =>
+    Finset.dvd_prod_of_mem _ (Finset.mem_univ r)
+  have hstep_P : ∀ (r : Fin q) (c n : ℕ), N r ≤ n →
+      (A (q * (n + P r * c) + r.val) ↔ A (q * n + r.val)) := by
+    intro r c n
+    induction c with
+    | zero => intro _; simp
+    | succ c ihc =>
+      intro hn
+      have h1 : n + P r * (c + 1) = (n + P r * c) + P r := by ring
+      rw [h1, hN r (n + P r * c) (by omega)]
+      exact ihc hn
+  refine ⟨q * P_tot, Nat.mul_pos hq hP_tot_pos, ?_⟩
+  rw [Filter.eventually_atTop]
+  let N_max : ℕ := Finset.univ.sup N
+  refine ⟨q * N_max, fun n hn => ?_⟩
+  have hdiv : N_max ≤ n / q := by
+    have h1 : q * N_max ≤ q * (n / q) + n % q := by
+      rw [Nat.div_add_mod]; exact hn
+    have hmod : n % q < q := Nat.mod_lt n hq
+    have h2 : q * N_max < q * ((n / q) + 1) := by
+      have hq1 : q * ((n / q) + 1) = q * (n / q) + q := by ring
+      omega
+    exact Nat.lt_succ_iff.mp (Nat.lt_of_mul_lt_mul_left h2)
+  let r : Fin q := ⟨n % q, Nat.mod_lt n hq⟩
+  obtain ⟨c, hc⟩ := hdvd r
+  have hn_eq : n = q * (n / q) + r.val := (Nat.div_add_mod n q).symm
+  have hnP_eq : n + q * P_tot = q * (n / q + P_tot) + r.val := by
+    rw [Nat.mul_add]
+    calc n + q * P_tot = (q * (n / q) + r.val) + q * P_tot := by rw [← hn_eq]
+      _ = q * (n / q) + q * P_tot + r.val := by ring
+  change A (n + q * P_tot) ↔ A n
+  rw [hnP_eq]
+  conv_rhs => rw [hn_eq]
+  have hstep := hstep_P r c (n / q) (le_trans (Finset.le_sup (Finset.mem_univ r)) hdiv)
+  simpa [hc, Nat.mul_comm] using hstep
+
+/-- **Target-free, non-circular dense-orbit arithmetic-geometry reduction interface for Theorem 1.7**
+(`main.tex` §6.2–§6.4, ll. 898–1075):
+given a geometric `eq:open` boundary (`HasGeometricEtaleOpen π f hf`) and a **dense orbit** `x : X`
+(`DML.hull (⇑f) x = univ`), the §6.2–§6.4 spreading-out, good prime `p > 2`, integral model `𝒳`,
+compactness/diagonal extraction, Northcott, and `lem:tame` construction produces:
+- a prime `p > 2`, finite field `k` of characteristic `p`, return period `q > 0`;
 - a locally Noetherian **integral model** `𝒳` with an open generic-fiber immersion `j : X ⟶ 𝒳`
   and lifted return map `G_𝒳 : 𝒳 ⟶ 𝒳` (`∀ y, G_𝒳 (j y) = j ((⇑(morphismIterate f q)) y)`);
 - for **every** residue class `r : Fin q` along the reduction cycle of `x`, a genuine
-  **integral-model local ring** `R` over `W(k)` (where `p` is a non-unit and
-  `IsAdicComplete (maximalIdeal R) R` holds), a local completion homomorphism `e : 𝒳.Os z →+* R`
-  into `R`, a local lift `Φ : R →+* R` of `G_𝒳`, a compatible tower of local formal-neighborhood
-  lifts `lam : ℕ → (R →+* MvPowerSeries (Fin N) W(k))`, and a `W(k)`-point of `𝒳` interpolating
-  an actual orbit point `j ((⇑f)^[q * m + r.val] x)` in residue class `r` — in EITHER:
+  **complete Noetherian local `W(k)`-algebra** `R`, local completion map `e : 𝒳.Os z →+* R`,
+  local lift `Φ : R →+* R`, compatible tower of local formal-neighborhood lifts `lam`, and an
+  evaluation interpolating an actual orbit point `j ((⇑f)^[q * m + r.val] x)` in residue class `r` —
+  in EITHER:
   - **Case A (generic limit `x_i ∈ U(L)` → `lem:ball`)**: an `N`-dimensional formal ball with
     `Function.Injective (lam 0)` and local `x₀ : R →+* W(k)` whose generic-fiber image is
     `j ((⇑f)^[q * m + r.val] x)`; OR
@@ -2289,17 +3052,19 @@ construction produces:
     (`IsUnit u`) whose evaluation at `X 0 = p` has generic-fiber image `j ((⇑f)^[q * m + r.val] x)`.
 
 Notice:
-1. Neither the impossible `X.Os z →+* W(k)[[X]]` homomorphism (`char0_to_formalBall_impossible`)
+1. This definition mentions **NO closed target `Y`** and **NO `¬ Visits` / `¬ PeriodicTail`**.
+   Therefore `SchemeDML f` does NOT vacuously imply `CurveTargetsArithmeticReduction`.
+2. Neither the impossible `X.Os z →+* W(k)[[X]]` homomorphism (`char0_to_formalBall_impossible`)
    nor the impossible `Sp W(k) ⟶ X` morphism (`char0_to_witt_impossible`) is requested; all
    `W(k)`-points and formal-ball lifts live on the integral model `𝒳` with open generic-fiber
-   immersion `j : X ⟶ 𝒳`, matching `WittBackward.lean` and `main.tex` ll. 1066–1074.
-2. Neither the hypothesis nor the conclusion mentions `¬ Visits` (eliminating the tautological
-   `CurveTargetsArithmeticReduction ↔ SchemeDML` circularity). -/
+   immersion `j : X ⟶ 𝒳`, matching `WittBackward.lean` and `main.tex` ll. 1066–1074. -/
 def CurveTargetsArithmeticReduction {K : Type} [Field K] {X : Scheme.{0}}
-    (π : X ⟶ Sp K) (f : X ⟶ X) (_hf : f ≫ π = π) : Prop :=
-  ∀ (x : X) (Y : Set X),
-    IsClosed Y → Y ≠ univ →
-    Often f x Y → ¬ PeriodicTail (fun n : ℕ => (⇑f)^[n] x ∈ Y) →
+    (π : X ⟶ Sp K) (f : X ⟶ X) (hf : f ≫ π = π)
+    (hopen : HasGeometricEtaleOpen π f hf) : Prop :=
+  have _ := hf
+  have _ := hopen
+  ∀ (x : X),
+    DML.hull (⇑f) x = univ →
     ∃ (p : ℕ) (_ : Fact p.Prime) (k : Type) (_ : Field k) (_ : Finite k) (_ : CharP k p)
       (q : ℕ) (_ : 0 < q) (𝒳 : Scheme.{0}) (_ : IsLocallyNoetherian 𝒳)
       (j : X ⟶ 𝒳) (_ : IsOpenImmersion j) (G_𝒳 : 𝒳 ⟶ 𝒳),
@@ -2325,6 +3090,7 @@ def CurveTargetsArithmeticReduction {K : Type} [Field K] {X : Scheme.{0}}
             j ((⇑f)^[q * m + r.val] x)) ∨
         (∃ (z : 𝒳)
           (R : Type) (_ : CommRing R) (_ : IsLocalRing R) (_ : IsNoetherianRing R)
+          (_ : IsAdicComplete (maximalIdeal R) R)
           (_ : Finite (ResidueField R))
           (_ : Algebra (WittVector p k) R) (_ : IsLocalHom (algebraMap (WittVector p k) R))
           (e : 𝒳.Os z →+* R) (_ : IsLocalHom e)
@@ -2343,6 +3109,55 @@ def CurveTargetsArithmeticReduction {K : Type} [Field K] {X : Scheme.{0}}
             evM (MvPowerSeries.X 0) = (p : WittVector p k) →
             ∃ m : ℕ, (Sp.map (evM.comp (lam 0)) ≫ Sp.map e ≫ DML.Stalk.germ z)
               ⟨⊥, Ideal.isPrime_bot⟩ = j ((⇑f)^[q * m + r.val] x))
+
+/-- **Universal target-free dense-orbit arithmetic-geometry reduction** (`main.tex` §6.2–§6.4):
+asserts `CurveTargetsArithmeticReduction π f hf hopen` uniformly for every normal geometrically
+integral polarized projective variety `(X, π, f, hf, H, d)` in characteristic zero equipped with
+a geometric `eq:open` boundary `hopen : HasGeometricEtaleOpen π f hf`. -/
+def CurveTargetsArithmeticReductionAll : Prop :=
+  ∀ {K : Type} [Field K] [CharZero K] {X : Scheme.{0}}
+    (π : X ⟶ Sp K) [IsProjective π] [GeometricallyIntegral π]
+    (_hnormal : ∀ z : X, IsIntegrallyClosed (X.Os z))
+    (f : X ⟶ X) (hf : f ≫ π = π)
+    {H : X.Line} (_hH : H.IsAmple) {d : ℕ} (_hd : 0 < d)
+    (_hpol : (f.lineMap H).Isomorphic (H ^ (d : ℤ)))
+    (_hopen : HasGeometricEtaleOpen π f hf),
+    CurveTargetsArithmeticReduction π f hf _hopen
+
+/-- **Target-free, DML-free §6.1 periodic-subvariety normalization reduction** (`main.tex` §6.1
+`lem:stratum` & ll. 1018–1028):
+for any `L`-point `P₀ : Sp L ⟶ X` on a normal geometrically integral polarized projective variety
+`(X, π, f, hf, H, d)` over `K` with `HasGeometricEtaleOpen π f hf`, there exists a cycle length
+`q > 0` (the number of irreducible components of the orbit closure) such that for **every** residue
+class `r : Fin q`, there exist a normal geometrically integral polarized projective variety
+`(T, π_T, g, hg, H_T, d_T)` over `L` with `HasGeometricEtaleOpen π_T g hg`, a **dense** orbit
+`x_T : T` (`DML.hull (⇑g) x_T = univ`), and an integral morphism `ν : T ⟶ pullback π (P₀ ≫ π)`
+over `Sp L` (whose composition `ν ≫ pullback.fst π (P₀ ≫ π) : T ⟶ X` is also integral, matching
+the normalization of the `r`-th irreducible component of the orbit closure in `X`) such that
+`∀ n z, ν ((⇑g)^[n] x_T) = Extension.iteratePoint π f hf P₀ (q * n + r.val) z`. -/
+def CurveTargetsStratumReduction : Prop :=
+  ∀ {K : Type} [Field K] [CharZero K] {X : Scheme.{0}}
+    (π : X ⟶ Sp K) [IsProjective π] [GeometricallyIntegral π]
+    (_hnormal : ∀ z : X, IsIntegrallyClosed (X.Os z))
+    (f : X ⟶ X) (hf : f ≫ π = π)
+    {H : X.Line} (_hH : H.IsAmple) {d : ℕ} (_hd : 0 < d)
+    (_hpol : (f.lineMap H).Isomorphic (H ^ (d : ℤ)))
+    (_hopen : HasGeometricEtaleOpen π f hf)
+    (L : Type) [Field L] (P₀ : Sp L ⟶ X),
+    ∃ (q : ℕ) (_ : 0 < q),
+      ∀ r : Fin q,
+        ∃ (T : Scheme.{0}) (π_T : T ⟶ Sp L) (_ : IsProjective π_T)
+          (_ : GeometricallyIntegral π_T) (_hnormal_T : ∀ w : T, IsIntegrallyClosed (T.Os w))
+          (g : T ⟶ T) (hg : g ≫ π_T = π_T)
+          (H_T : T.Line) (_ : H_T.IsAmple) (d_T : ℕ) (_ : 0 < d_T)
+          (_ : (g.lineMap H_T).Isomorphic (H_T ^ (d_T : ℤ)))
+          (_ : HasGeometricEtaleOpen π_T g hg)
+          (x_T : T) (_ : DML.hull (⇑g) x_T = univ)
+          (ν : T ⟶ pullback π (P₀ ≫ π)) (_ : IsIntegralHom ν)
+          (_ : IsIntegralHom (ν ≫ pullback.fst π (P₀ ≫ π))),
+          ν ≫ pullback.snd π (P₀ ≫ π) = π_T ∧
+          ∀ (n : ℕ) (z : Sp L),
+            ν ((⇑g)^[n] x_T) = Extension.iteratePoint π f hf P₀ (q * n + r.val) z
 
 private local instance instNontrivialLocAwayP {p : ℕ} [Fact p.Prime] {k : Type} [Field k]
     [Finite k] [CharP k p] :
@@ -2517,15 +3332,16 @@ theorem integralModel_formalBall_nonvacuous {p : ℕ} [Fact p.Prime] {k : Type} 
 /-- **Non-vacuity of Case B (integral-model 1D formal disc)**:
 for EVERY prime `p`, finite field `k` of characteristic `p`, and exponents `h, b : ℕ`, the
 canonical integral-model 1D formal disc `R = MvPowerSeries (Fin 1) (WittVector p k)` satisfies all
-Case B hypotheses with `lam _ = RingHom.id R`, `g = C p ^ h * (X 0) ^ b * 1` (`IsUnit 1`), and an
-evaluation `evM` with `evM (C r) = r` and `evM (X 0) = p`. -/
+Case B hypotheses (`IsAdicComplete (maximalIdeal R) R`, `¬ IsUnit (p : R)`, `IsUnit 1`,
+`lam _ = RingHom.id R`, `g = C p ^ h * (X 0) ^ b * 1`, and an evaluation `evM` with
+`evM (C r) = r` and `evM (X 0) = p`). -/
 theorem integralModel_disc_nonvacuous {p : ℕ} [Fact p.Prime] {k : Type} [Field k] [Finite k]
     [CharP k p] (h b : ℕ) :
     let W := WittVector p k
     let R := MvPowerSeries (Fin 1) W
     let lam : ℕ → (R →+* R) := fun _ => RingHom.id R
     let g : R := (MvPowerSeries.C (p : W)) ^ h * (MvPowerSeries.X 0) ^ b * 1
-    ¬ IsUnit (p : R) ∧ IsUnit (1 : R) ∧
+    IsAdicComplete (maximalIdeal R) R ∧ ¬ IsUnit (p : R) ∧ IsUnit (1 : R) ∧
       (∀ j : ℕ, (lam j).comp (algebraMap W R) = MvPowerSeries.C) ∧
       lam 0 g = (MvPowerSeries.C (p : W)) ^ h * (MvPowerSeries.X 0) ^ b * 1 ∧
       ∃ (evM : MvPowerSeries (Fin 1) W →+* W),
@@ -2543,7 +3359,8 @@ theorem integralModel_disc_nonvacuous {p : ℕ} [Fact p.Prime] {k : Type} [Field
   have : IsLocalHom (algebraMap W R) := ⟨fun w hw => by
     change IsUnit (MvPowerSeries.C w) at hw
     exact MvPowerSeries.isUnit_iff_constantCoeff.mp hw⟩
-  refine ⟨p_not_isUnit_of_wittAlgebra (p := p) (k := k), isUnit_one, fun _ => by
+  refine ⟨isAdicComplete_mvPowerSeries_maximalIdeal 1,
+    p_not_isUnit_of_wittAlgebra (p := p) (k := k), isUnit_one, fun _ => by
       ext w; rfl, rfl, evM, ?_, ?_⟩
   · intro r
     have hC : ev (PowerSeries.C r) = r :=
@@ -2561,20 +3378,22 @@ theorem integralModel_disc_nonvacuous {p : ℕ} [Fact p.Prime] {k : Type} [Field
     change ev ((DML.FormalDisc.mvPowerSeriesFinOneEquiv W) (MvPowerSeries.X 0)) = (p : W)
     rw [h1, hX]
 
-private lemma periodicTail_of_arithmeticReduction {K : Type} [Field K] {X : Scheme.{0}}
+private lemma periodicTail_of_dense_of_arithmeticReduction {K : Type} [Field K] {X : Scheme.{0}}
     (π : X ⟶ Sp K) (f : X ⟶ X) (hf : f ≫ π = π)
-    (hred : CurveTargetsArithmeticReduction π f hf)
-    {x : X} {Y : Set X} (hY : IsClosed Y) (hY_ne : Y ≠ univ) (hoften : Often f x Y) :
+    (hopen : HasGeometricEtaleOpen π f hf)
+    (hred : CurveTargetsArithmeticReduction π f hf hopen)
+    {x : X} (hdense : DML.hull (⇑f) x = univ)
+    {Y : Set X} (hY : IsClosed Y) :
     PeriodicTail (fun n : ℕ => (⇑f)^[n] x ∈ Y) := by
   by_cases hper : PeriodicTail (fun n : ℕ => (⇑f)^[n] x ∈ Y)
   · exact hper
   · obtain ⟨p, _, k', _, hk'_fin, _, q, hq_pos, 𝒳, _, j, _, G_𝒳, hp2, hcomm_G, hcases⟩ :=
-      hred x Y hY hY_ne hoften hper
+      hred x hdense
     have : Finite k' := hk'_fin
     refine periodicTail_of_visits_all_residues f hq_pos x fun r => ?_
     rcases hcases r with
       ⟨N, z, R, _, _, _, _, _, _, _, e, _, Φ, _, lam, x₀, _, hΦ, hlam_loc, hlam_inj, hlift, _, m, hm⟩ |
-      ⟨z, R, _, _, _, _, _, _, e, _, Φ, _, lam, g, h, b, u, hΦ, hlam_loc, hlift, _, hu, himg, hm_all⟩
+      ⟨z, R, _, _, _, _, _, _, _, e, _, Φ, _, lam, g, h, b, u, hΦ, hlam_loc, hlift, _, hu, himg, hm_all⟩
     · have hdeep : DML.Stalk.Deep Φ x₀ :=
         deep_of_complete_formal_ball_lifts Φ lam hlam_loc hlam_inj hlift x₀
       have hvis : Visits (morphismIterate f q) ((⇑f)^[q * m + r.val] x) Y :=
@@ -2639,206 +3458,23 @@ private lemma periodicTail_of_arithmeticReduction {K : Type} [Field K] {X : Sche
           (evM.comp (lam 0)) hdeep hm Y hY
       exact ⟨m, hvis⟩
 
-/-- **Dense-orbit curve-target DML from `CurveTargetsArithmeticReduction`**: explicitly wires
-`CurveTargetsArithmeticReduction`, `deep_of_complete_formal_ball_lifts`,
-`visits_of_openImmersion_lift`, `visits_of_deep_integral_model`, `visits_of_integral_model_disc`,
-and `periodicTail_of_visits_all_residues` to prove `PeriodicTail` for any orbit `x` and proper
-closed target `Y ≠ univ` with `Often f x Y`. -/
-theorem visits_of_dense_of_arithmeticReduction {K : Type} [Field K] {X : Scheme.{0}}
-    (π : X ⟶ Sp K) [AlgebraicGeometry.IsIntegral X] [AlgebraicGeometry.IsNoetherian X]
-    (f : X ⟶ X) (hf : f ≫ π = π) [IsProper f] [IsDominant f]
-    (hred : CurveTargetsArithmeticReduction π f hf)
-    {x : X} (_hdense : closure (Set.range (fun n : ℕ => (⇑f)^[n] x)) = univ)
-    {Y : Set X} (hY : IsClosed Y) (hY_ne : Y ≠ univ) (hoften : Often f x Y) :
-    PeriodicTail (fun n : ℕ => (⇑f)^[n] x ∈ Y) :=
-  periodicTail_of_arithmeticReduction π f hf hred hY hY_ne hoften
-
-/-- **Theorem 1.7 (`\label{th:L}`, general normal projective variety + geometric boundary `eq:open`,
-`main.tex` ll. 204–216, arbitrary dimension)**:
-for a polarized endomorphism `f : X ⟶ X` (`(f.lineMap H) ≅ H ^ d`, `0 < d`, `H.IsAmple`) of a
-(possibly singular!) **normal** (`∀ z : X, IsIntegrallyClosed (X.Os z)`) geometrically integral
-projective variety `X` in characteristic zero with a geometric invariant proper closed étale open
-boundary (`HasGeometricEtaleOpen π f hf`, `eq:open`), assuming the explicit §4 arithmetic-geometry
-reduction interface `CurveTargetsArithmeticReduction`, every orbit visits every closed subset
-`Y ⊆ X` of dimension at most one (`ClosedDimLeOne Y`) or `Y = univ`. -/
-theorem curve_targets_normal_schemeDML_of_inputs {K : Type} [Field K] [CharZero K] {X : Scheme.{0}}
+/-- **Dense-orbit curve-target DML from target-free `CurveTargetsArithmeticReduction`**:
+explicitly wires the target-free dense-orbit package `CurveTargetsArithmeticReduction`,
+`deep_of_complete_formal_ball_lifts`, `visits_of_deep_integral_model`, `isLocalHom_disc_eval_at_p`,
+and `periodicTail_of_visits_all_residues` to prove `Visits f x Y` for any **dense orbit** `x`
+(`DML.hull (⇑f) x = univ`) and any closed **curve target** `Y` (`ClosedDimLeOne Y ∨ Y = univ`). -/
+theorem visits_of_dense_of_arithmeticReduction {K : Type} [Field K] [CharZero K] {X : Scheme.{0}}
     (π : X ⟶ Sp K) [IsProjective π] [GeometricallyIntegral π]
-    (_hnormal : ∀ z : X, IsIntegrallyClosed (X.Os z))
     (f : X ⟶ X) (hf : f ≫ π = π)
-    {H : X.Line} (_hH : H.IsAmple) {d : ℕ} (_hd : 0 < d)
-    (_hpol : (f.lineMap H).Isomorphic (H ^ (d : ℤ)))
-    (_hopen : HasGeometricEtaleOpen π f hf)
-    (hred : CurveTargetsArithmeticReduction π f hf)
+    (hopen : HasGeometricEtaleOpen π f hf)
+    (hred : CurveTargetsArithmeticReduction π f hf hopen)
+    {x : X} (hdense : DML.hull (⇑f) x = univ)
     {Y : Set X} (hY : IsClosed Y) (hY_dim : ClosedDimLeOne Y ∨ Y = univ) :
-    ∀ x : X, Visits f x Y := by
+    Visits f x Y := by
   have : AlgebraicGeometry.IsIntegral X := GeometricallyIntegral.isIntegral_of_subsingleton π
   have : IsQuasiProjective π := IsProjective.isQuasiProjective π
   have : LocallyOfFiniteType π := IsQuasiProjective.locallyOfFiniteType π
   have : AlgebraicGeometry.IsNoetherian X := qp_noetherian π
-  have := _hopen.1
-  by_cases hdim1 : topologicalKrullDim X ≤ 1
-  · exact fun x => curve_targets_dim_le_one_schemeDML π hdim1 f hf x Y hY
-  · have hdim_pos : 1 ≤ topologicalKrullDim X := by
-      by_contra h0; exact hdim1 (le_of_lt (not_le.mp h0))
-    have _hdom : IsDominant f := polarized_dominant_of_isProjective π hdim_pos f hf _hH _hd _hpol
-    have _hfin : IsFinite f := polarized_finite_of_isProjective π hdim_pos f hf _hH _hd _hpol
-    have hprop_π : IsProper π := IsProjective.isProper π
-    have : IsProper (f ≫ π) := by rw [hf]; exact hprop_π
-    have : IsProper f := IsProper.of_comp f π
-    intro x
-    rcases hY_dim with hY1 | rfl
-    · by_cases hYu : Y = univ
-      · subst hYu
-        exact show PeriodicTail _ from
-          ⟨1, Nat.zero_lt_one, Filter.Eventually.of_forall fun _ => iff_of_true trivial trivial⟩
-      · by_cases hper : PeriodicTail (fun n : ℕ => (⇑f)^[n] x ∈ Y)
-        · exact hper
-        · by_contra hnot_vis
-          obtain ⟨k, m, hk_pos, Z, C, hobs⟩ := DML.obstruction_of_bad f.continuous hY hnot_vis
-          have hZ_ge2 : 2 ≤ Order.height Z := hobs.dimension.2
-          have hY_ne_univ : Y ≠ univ := by
-            intro huniv
-            have hZ_sub : (Z : Set X) ⊆ Y := by rw [huniv]; exact subset_univ _
-            have hZ_le1 : Order.height Z ≤ 1 := hY1 Z hZ_sub
-            exact (not_le_of_gt (by decide : (1 : ℕ∞) < 2)) (hZ_ge2.trans hZ_le1)
-          have hoften : Often f x Y := by
-            apply frequently_atTop.mpr
-            intro N
-            have hk1 : 1 ≤ k := hk_pos
-            obtain ⟨n, hn_ge, hnC⟩ := frequently_atTop.mp hobs.target.hits N
-            refine ⟨k * n + m, ?_, ?_⟩
-            · have hkn : n ≤ k * n := Nat.le_mul_of_pos_left n hk1
-              omega
-            · rw [← DML.ap_apply f x k m n]
-              exact hobs.curve hnC
-          exact hper (periodicTail_of_arithmeticReduction π f hf hred hY hY_ne_univ hoften)
-    · exact show PeriodicTail _ from
-        ⟨1, Nat.zero_lt_one, Filter.Eventually.of_forall fun _ => iff_of_true trivial trivial⟩
-
-/-- **Theorem 1.7 (`\label{th:L}`, general normal projective variety + `eq:open`, `FieldDML`
-curve-target form, arbitrary dimension, `main.tex` ll. 204–216)**. -/
-theorem curve_targets_normal_fieldDML_of_inputs {K : Type} [Field K] [CharZero K] {X : Scheme.{0}}
-    (π : X ⟶ Sp K) [IsProjective π] [GeometricallyIntegral π]
-    (_hnormal : ∀ z : X, IsIntegrallyClosed (X.Os z))
-    (f : X ⟶ X) (hf : f ≫ π = π)
-    {H : X.Line} (_hH : H.IsAmple) {d : ℕ} (_hd : 0 < d)
-    (_hpol : (f.lineMap H).Isomorphic (H ^ (d : ℤ)))
-    (_hopen : HasGeometricEtaleOpen π f hf)
-    (hred_all : ∀ (L : Type) [Field L] (e : Sp L ⟶ Sp K),
-      CurveTargetsArithmeticReduction (pullback.snd π e)
-        (Extension.baseMap π f hf e) (Extension.over π f hf e)) :
-    ∀ (L : Type) [Field L] (P : Sp L ⟶ X) (z : Sp L)
-      (Y : Set (pullback π (P ≫ π) : Scheme.{0})),
-      IsClosed Y →
-      (ClosedDimLeOne Y ∨ Y = univ) →
-      PeriodicTail (fun n => Extension.iteratePoint π f hf P n z ∈ Y) := by
-  intro L _ P z Y hY hY_dim
-  let e : Sp L ⟶ Sp K := P ≫ π
-  have : CharZero L := charZero_of_injective_ringHom (Sp.pre e).injective
-  have hL_int : GeometricallyIntegral (pullback.snd π e) :=
-    MorphismProperty.of_isPullback (.of_hasPullback ..) inferInstance
-  have hL_proj : IsProjective (pullback.snd π e) :=
-    IsProjective.of_isPullback (.of_hasPullback ..) inferInstance
-  have : IsQuasiProjective π := IsProjective.isQuasiProjective π
-  have : LocallyOfFiniteType π := IsQuasiProjective.locallyOfFiniteType π
-  have : IsQuasiProjective (pullback.snd π e) := IsProjective.isQuasiProjective (pullback.snd π e)
-  have : AlgebraicGeometry.IsIntegral (pullback π e : Scheme.{0}) :=
-    GeometricallyIntegral.isIntegral_of_subsingleton (pullback.snd π e)
-  have : AlgebraicGeometry.IsNoetherian (pullback π e : Scheme.{0}) :=
-    qp_noetherian (pullback.snd π e)
-  by_cases hdim1 : topologicalKrullDim X ≤ 1
-  · have hL_dim1 : topologicalKrullDim (pullback π e : Scheme.{0}) ≤ 1 :=
-      (Extension.dimension π e _ _ (.of_hasPullback ..)).le.trans hdim1
-    have hvis := curve_targets_dim_le_one_schemeDML (pullback.snd π e) hL_dim1
-      (Extension.baseMap π f hf e) (Extension.over π f hf e)
-      (Extension.iteratePoint π f hf P 0 z) Y hY
-    have heq_fn := funext (Extension.point_eq π f hf P z)
-    change PeriodicTail (fun n => (fun i => Extension.iteratePoint π f hf P i z) n ∈ Y)
-    rw [heq_fn]
-    exact hvis
-  · have hdim_pos : 1 ≤ topologicalKrullDim X := by
-      by_contra h0; exact hdim1 (le_of_lt (not_le.mp h0))
-    have hL_dim : 1 ≤ topologicalKrullDim (pullback π e : Scheme.{0}) := by
-      rw [Extension.dimension π e _ _ (.of_hasPullback ..)]; exact hdim_pos
-    let j := pullback.fst π e
-    have : IsAffineHom e := inferInstance
-    have : IsAffineHom j :=
-      MorphismProperty.of_isPullback (IsPullback.of_hasPullback π e).flip inferInstance
-    have hH_L : (j.lineMap H).IsAmple := _hH.pull_affine j
-    have hpol_L : ((Extension.baseMap π f hf e).lineMap (j.lineMap H)).Isomorphic
-        ((j.lineMap H) ^ (d : ℤ)) := by
-      have heq : (Extension.baseMap π f hf e).lineMap (j.lineMap H) = j.lineMap (f.lineMap H) := by
-        change ((Extension.baseMap π f hf e).lineMap.comp j.lineMap) H = _
-        rw [← Scheme.Hom.comp_lineMap, ← (Extension.square π f hf e).w, Scheme.Hom.comp_lineMap]
-        rfl
-      rw [heq, ← map_zpow]; exact _hpol.pull j
-    have := polarized_dominant_of_isProjective (pullback.snd π e) hL_dim
-      (Extension.baseMap π f hf e) (Extension.over π f hf e) hH_L _hd hpol_L
-    have := polarized_finite_of_isProjective (pullback.snd π e) hL_dim
-      (Extension.baseMap π f hf e) (Extension.over π f hf e) hH_L _hd hpol_L
-    have hprop_L : IsProper (pullback.snd π e) := hL_proj.isProper
-    have : IsProper (Extension.baseMap π f hf e ≫ pullback.snd π e) := by
-      rw [Extension.over π f hf e]; exact hprop_L
-    have : IsProper (Extension.baseMap π f hf e) := IsProper.of_comp _ (pullback.snd π e)
-    have heq_fn := funext (Extension.point_eq π f hf P z)
-    change PeriodicTail (fun n => (fun i => Extension.iteratePoint π f hf P i z) n ∈ Y)
-    rw [heq_fn]
-    rcases hY_dim with hY1 | rfl
-    · by_cases hYu : Y = univ
-      · subst hYu
-        exact ⟨1, Nat.zero_lt_one, Filter.Eventually.of_forall fun _ => iff_of_true trivial trivial⟩
-      · by_cases hper : PeriodicTail (fun n => (⇑(Extension.baseMap π f hf e))^[n]
-            (Extension.iteratePoint π f hf P 0 z) ∈ Y)
-        · exact hper
-        · by_contra hnot_vis
-          obtain ⟨k, m, hk_pos, Z, C, hobs⟩ := DML.obstruction_of_bad
-            (Extension.baseMap π f hf e).continuous hY hnot_vis
-          have hZ_ge2 : 2 ≤ Order.height Z := hobs.dimension.2
-          have hY_ne_univ : Y ≠ univ := by
-            intro huniv
-            have hZ_sub : (Z : Set (pullback π e : Scheme.{0})) ⊆ Y := by rw [huniv]; exact subset_univ _
-            have hZ_le1 : Order.height Z ≤ 1 := hY1 Z hZ_sub
-            exact (not_le_of_gt (by decide : (1 : ℕ∞) < 2)) (hZ_ge2.trans hZ_le1)
-          have hoften : Often (Extension.baseMap π f hf e) (Extension.iteratePoint π f hf P 0 z) Y := by
-            apply frequently_atTop.mpr
-            intro N
-            have hk1 : 1 ≤ k := hk_pos
-            obtain ⟨n, hn_ge, hnC⟩ := frequently_atTop.mp hobs.target.hits N
-            refine ⟨k * n + m, ?_, ?_⟩
-            · have hkn : n ≤ k * n := Nat.le_mul_of_pos_left n hk1
-              omega
-            · rw [← DML.ap_apply (Extension.baseMap π f hf e) (Extension.iteratePoint π f hf P 0 z) k m n]
-              exact hobs.curve hnC
-          exact hper (periodicTail_of_arithmeticReduction (pullback.snd π e)
-            (Extension.baseMap π f hf e) (Extension.over π f hf e) (hred_all L e)
-            hY hY_ne_univ hoften)
-    · exact ⟨1, Nat.zero_lt_one, Filter.Eventually.of_forall fun _ => iff_of_true trivial trivial⟩
-
-/-- **Theorem 1.7 (`\label{th:L}`, smooth PCF polarized scheme-level specialization, arbitrary
-dimension, `main.tex` ll. 214–215)**: automatically extracts finiteness, dominance, and the
-postcritical invariant boundary `B = ⋃ x ∈ primes f, hull f (f x)` (`eq:open`). -/
-theorem smooth_pcf_polarized_curve_targets_schemeDML {K : Type} [Field K] [CharZero K]
-    {X : Scheme.{0}} [AlgebraicGeometry.IsIntegral X] (π : X ⟶ Sp K) [IsProjective π] [Smooth π]
-    [GeometricallyIntegral π]
-    (hdim_pos : 1 ≤ topologicalKrullDim X) (f : X ⟶ X) (hf : f ≫ π = π)
-    {H : X.Line} (hH : H.IsAmple) {d : ℕ} (hd : 0 < d)
-    (hpol : (f.lineMap H).Isomorphic (H ^ (d : ℤ)))
-    (hpcf : IsPCF f) (hfin_primes : (primes f).Finite)
-    (hgen_not : ∀ x ∈ primes f, ∀ n : ℕ, (⇑f)^[n] (f x) ≠ genericPoint X)
-    (hpurity : ∀ z : X, z ∉ (⋃ x ∈ primes f, hull f (f x)) → f.EtaleAt z)
-    (hred : CurveTargetsArithmeticReduction π f hf)
-    {Y : Set X} (hY : IsClosed Y) (hY_dim : ClosedDimLeOne Y ∨ Y = univ) :
-    ∀ x : X, Visits f x Y := by
-  have := IsProjective.isQuasiProjective π
-  have := IsQuasiProjective.locallyOfFiniteType π
-  have : IsFinite f := polarized_finite_general π hdim_pos f hf hH hd hpol
-  have := polarized_dominant_general π hdim_pos f hf hH hd hpol
-  have _hopen := smooth_pcf_polarized_etale_open π f hf hpcf hfin_primes hgen_not hpurity
-  have : AlgebraicGeometry.IsNoetherian X := qp_noetherian π
-  have hprop_π : IsProper π := IsProjective.isProper π
-  have : IsProper (f ≫ π) := by rw [hf]; exact hprop_π
-  have : IsProper f := IsProper.of_comp f π
-  intro x
   rcases hY_dim with hY1 | rfl
   · by_cases hYu : Y = univ
     · subst hYu
@@ -2854,22 +3490,250 @@ theorem smooth_pcf_polarized_curve_targets_schemeDML {K : Type} [Field K] [CharZ
           have hZ_sub : (Z : Set X) ⊆ Y := by rw [huniv]; exact subset_univ _
           have hZ_le1 : Order.height Z ≤ 1 := hY1 Z hZ_sub
           exact (not_le_of_gt (by decide : (1 : ℕ∞) < 2)) (hZ_ge2.trans hZ_le1)
-        have hoften : Often f x Y := by
-          apply frequently_atTop.mpr
-          intro N
-          have hk1 : 1 ≤ k := hk_pos
-          obtain ⟨n, hn_ge, hnC⟩ := frequently_atTop.mp hobs.target.hits N
-          refine ⟨k * n + m, ?_, ?_⟩
-          · have hkn : n ≤ k * n := Nat.le_mul_of_pos_left n hk1
-            omega
-          · rw [← DML.ap_apply f x k m n]
-            exact hobs.curve hnC
-        exact hper (periodicTail_of_arithmeticReduction π f hf hred hY hY_ne_univ hoften)
+        have _ := hY_ne_univ
+        exact hper (periodicTail_of_dense_of_arithmeticReduction π f hf hopen hred hdense hY)
   · exact show PeriodicTail _ from
       ⟨1, Nat.zero_lt_one, Filter.Eventually.of_forall fun _ => iff_of_true trivial trivial⟩
 
-/-- **Theorem 1.7 (`\label{th:L}`, smooth PCF polarized `FieldDML` specialization, arbitrary
-dimension, `main.tex` ll. 214–215)**. -/
+/-- **Theorem 1.7 (`\label{th:L}`, general normal projective variety + geometric boundary `eq:open`,
+`main.tex` ll. 204–216, arbitrary dimension)**:
+for a polarized endomorphism `f : X ⟶ X` (`(f.lineMap H) ≅ H ^ d`, `0 < d`, `H.IsAmple`) of a
+(possibly singular!) **normal** (`∀ z : X, IsIntegrallyClosed (X.Os z)`) geometrically integral
+projective variety `X` in characteristic zero with a geometric invariant proper closed étale open
+boundary (`HasGeometricEtaleOpen π f hf`, `eq:open`), assuming the target-free dense-orbit
+arithmetic-geometry reduction `CurveTargetsArithmeticReductionAll` and the §6.1 `lem:stratum`
+dense-orbit normalization reduction `CurveTargetsStratumReduction`, every orbit visits every closed
+**curve target** `Y ⊆ X` of dimension at most one (`ClosedDimLeOne Y ∨ Y = univ`). -/
+theorem curve_targets_normal_schemeDML_of_inputs {K : Type} [Field K] [CharZero K] {X : Scheme.{0}}
+    (π : X ⟶ Sp K) [IsProjective π] [GeometricallyIntegral π]
+    (hnormal : ∀ z : X, IsIntegrallyClosed (X.Os z))
+    (f : X ⟶ X) (hf : f ≫ π = π)
+    {H : X.Line} (hH : H.IsAmple) {d : ℕ} (hd : 0 < d)
+    (hpol : (f.lineMap H).Isomorphic (H ^ (d : ℤ)))
+    (hopen : HasGeometricEtaleOpen π f hf)
+    (hred : CurveTargetsArithmeticReductionAll)
+    (hstratum : CurveTargetsStratumReduction)
+    {Y : Set X} (hY : IsClosed Y) (hY_dim : ClosedDimLeOne Y ∨ Y = univ) :
+    ∀ x : X, Visits f x Y := by
+  have : AlgebraicGeometry.IsIntegral X := GeometricallyIntegral.isIntegral_of_subsingleton π
+  have : IsQuasiProjective π := IsProjective.isQuasiProjective π
+  have : LocallyOfFiniteType π := IsQuasiProjective.locallyOfFiniteType π
+  have : AlgebraicGeometry.IsNoetherian X := qp_noetherian π
+  by_cases hdim1 : topologicalKrullDim X ≤ 1
+  · exact fun x => curve_targets_dim_le_one_schemeDML π hdim1 f hf x Y hY
+  · have hdim_pos : 1 ≤ topologicalKrullDim X := by
+      by_contra h0; exact hdim1 (le_of_lt (not_le.mp h0))
+    intro x
+    let L : Type := X.residueField x
+    let P₀ : Sp L ⟶ X := X.fromSpecResidueField x
+    let z : Sp L := Classical.ofNonempty
+    have hPz : P₀ z = x := X.fromSpecResidueField_apply x z
+    obtain ⟨q, hq_pos, hres⟩ := hstratum π hnormal f hf hH hd hpol hopen L P₀
+    have : CharZero L := charZero_of_injective_ringHom (Sp.pre (P₀ ≫ π)).injective
+    have hres_per : ∀ r : Fin q, ∃ P_r : ℕ, 0 < P_r ∧
+        ∃ N : ℕ, ∀ n ≥ N, (⇑f)^[q * (n + P_r) + r.val] x ∈ Y ↔ (⇑f)^[q * n + r.val] x ∈ Y := by
+      intro r
+      obtain ⟨T, π_T, _, _, hnormal_T, g, hg, H_T, hH_T, d_T, hd_T, hpol_T, hopen_T,
+        x_T, hdense_T, ν, _, hνX_int, _, hcomm⟩ := hres r
+      let νX : T ⟶ X := ν ≫ pullback.fst π (P₀ ≫ π)
+      have : IsIntegralHom νX := hνX_int
+      let Y_T : Set T := νX ⁻¹' Y
+      have hY_T : IsClosed Y_T := hY.preimage νX.continuous
+      have hY_T_dim : ClosedDimLeOne Y_T ∨ Y_T = univ := by
+        rcases hY_dim with hY1 | rfl
+        · exact Or.inl (closedDimLeOne_of_isIntegralHom νX hY hY1)
+        · exact Or.inr rfl
+      have hvis_T : Visits g x_T Y_T :=
+        visits_of_dense_of_arithmeticReduction π_T g hg hopen_T
+          (hred π_T hnormal_T g hg hH_T hd_T hpol_T hopen_T) hdense_T hY_T hY_T_dim
+      obtain ⟨P_r, hP_r_pos, hev⟩ := hvis_T
+      rw [Filter.eventually_atTop] at hev
+      obtain ⟨N, hN⟩ := hev
+      refine ⟨P_r, hP_r_pos, N, fun n hn => ?_⟩
+      have hcommX : ∀ m : ℕ, νX ((⇑g)^[m] x_T) = (⇑f)^[q * m + r.val] x := by
+        intro m
+        change (ν ≫ pullback.fst π (P₀ ≫ π)) ((⇑g)^[m] x_T) = (⇑f)^[q * m + r.val] x
+        rw [Scheme.Hom.comp_apply, hcomm m z]
+        change (pullback.fst π (P₀ ≫ π)) (Extension.iteratePoint π f hf P₀ (q * m + r.val) z) =
+          (⇑f)^[q * m + r.val] x
+        unfold Extension.iteratePoint
+        rw [← Scheme.Hom.comp_apply, pullback.lift_fst, Scheme.Hom.comp_apply,
+          morphismIterate_apply_eq_iterate, hPz]
+      have hn' := hN n hn
+      dsimp only at hn'
+      rw [← hcommX (n + P_r), ← hcommX n]
+      exact hn'
+    choose P_r hP_pos hres_ev using hres_per
+    exact periodicTail_of_residues (fun n : ℕ => (⇑f)^[n] x ∈ Y) hq_pos P_r hP_pos hres_ev
+
+/-- **Theorem 1.7 (`\label{th:L}`, general normal projective variety + `eq:open`, `FieldDML`
+curve-target form, arbitrary dimension, `main.tex` ll. 204–216)**: strictly restricted to curve
+targets (`ClosedDimLeOne Y ∨ Y = univ`) over every field extension `L/K`. -/
+theorem curve_targets_normal_fieldDML_of_inputs {K : Type} [Field K] [CharZero K] {X : Scheme.{0}}
+    (π : X ⟶ Sp K) [IsProjective π] [GeometricallyIntegral π]
+    (hnormal : ∀ z : X, IsIntegrallyClosed (X.Os z))
+    (f : X ⟶ X) (hf : f ≫ π = π)
+    {H : X.Line} (hH : H.IsAmple) {d : ℕ} (hd : 0 < d)
+    (hpol : (f.lineMap H).Isomorphic (H ^ (d : ℤ)))
+    (hopen : HasGeometricEtaleOpen π f hf)
+    (hred : CurveTargetsArithmeticReductionAll)
+    (hstratum : CurveTargetsStratumReduction) :
+    ∀ (L : Type) [Field L] (P : Sp L ⟶ X) (z : Sp L)
+      (Y : Set (pullback π (P ≫ π) : Scheme.{0})),
+      IsClosed Y →
+      (ClosedDimLeOne Y ∨ Y = univ) →
+      PeriodicTail (fun n => Extension.iteratePoint π f hf P n z ∈ Y) := by
+  intro L _ P z Y hY hY_dim
+  have : IsQuasiProjective π := IsProjective.isQuasiProjective π
+  have : LocallyOfFiniteType π := IsQuasiProjective.locallyOfFiniteType π
+  have : AlgebraicGeometry.IsIntegral X := GeometricallyIntegral.isIntegral_of_subsingleton π
+  have : AlgebraicGeometry.IsNoetherian X := qp_noetherian π
+  by_cases hdim1 : topologicalKrullDim X ≤ 1
+  · let e : Sp L ⟶ Sp K := P ≫ π
+    have : CharZero L := charZero_of_injective_ringHom (Sp.pre e).injective
+    have hL_int : GeometricallyIntegral (pullback.snd π e) :=
+      MorphismProperty.of_isPullback (.of_hasPullback ..) inferInstance
+    have hL_proj : IsProjective (pullback.snd π e) :=
+      IsProjective.of_isPullback (.of_hasPullback ..) inferInstance
+    have : IsQuasiProjective (pullback.snd π e) := IsProjective.isQuasiProjective (pullback.snd π e)
+    have : AlgebraicGeometry.IsIntegral (pullback π e : Scheme.{0}) :=
+      GeometricallyIntegral.isIntegral_of_subsingleton (pullback.snd π e)
+    have hL_dim1 : topologicalKrullDim (pullback π e : Scheme.{0}) ≤ 1 :=
+      (Extension.dimension π e _ _ (.of_hasPullback ..)).le.trans hdim1
+    have hvis := curve_targets_dim_le_one_schemeDML (pullback.snd π e) hL_dim1
+      (Extension.baseMap π f hf e) (Extension.over π f hf e)
+      (Extension.iteratePoint π f hf P 0 z) Y hY
+    have heq_fn := funext (Extension.point_eq π f hf P z)
+    change PeriodicTail (fun n => (fun i => Extension.iteratePoint π f hf P i z) n ∈ Y)
+    rw [heq_fn]
+    exact hvis
+  · have hdim_pos : 1 ≤ topologicalKrullDim X := by
+      by_contra h0; exact hdim1 (le_of_lt (not_le.mp h0))
+    have : CharZero L := charZero_of_injective_ringHom (Sp.pre (P ≫ π)).injective
+    obtain ⟨q, hq_pos, hres⟩ := hstratum π hnormal f hf hH hd hpol hopen L P
+    have hres_per : ∀ r : Fin q, ∃ P_r : ℕ, 0 < P_r ∧
+        ∃ N : ℕ, ∀ n ≥ N,
+          Extension.iteratePoint π f hf P (q * (n + P_r) + r.val) z ∈ Y ↔
+          Extension.iteratePoint π f hf P (q * n + r.val) z ∈ Y := by
+      intro r
+      obtain ⟨T, π_T, _, _, hnormal_T, g, hg, H_T, hH_T, d_T, hd_T, hpol_T, hopen_T,
+        x_T, hdense_T, ν, hν_int, _, _, hcomm⟩ := hres r
+      let Y_T : Set T := ν ⁻¹' Y
+      have hY_T : IsClosed Y_T := hY.preimage ν.continuous
+      have hY_T_dim : ClosedDimLeOne Y_T ∨ Y_T = univ := by
+        rcases hY_dim with hY1 | rfl
+        · exact Or.inl (closedDimLeOne_of_isIntegralHom ν hY hY1)
+        · exact Or.inr rfl
+      have hvis_T : Visits g x_T Y_T :=
+        visits_of_dense_of_arithmeticReduction π_T g hg hopen_T
+          (hred π_T hnormal_T g hg hH_T hd_T hpol_T hopen_T) hdense_T hY_T hY_T_dim
+      obtain ⟨P_r, hP_r_pos, hev⟩ := hvis_T
+      rw [Filter.eventually_atTop] at hev
+      obtain ⟨N, hN⟩ := hev
+      refine ⟨P_r, hP_r_pos, N, fun n hn => ?_⟩
+      have hn' := hN n hn
+      dsimp only at hn'
+      rw [← hcomm (n + P_r) z, ← hcomm n z]
+      exact hn'
+    choose P_r hP_pos hres_ev using hres_per
+    exact periodicTail_of_residues
+      (fun n : ℕ => Extension.iteratePoint π f hf P n z ∈ Y) hq_pos P_r hP_pos hres_ev
+
+/-- Pulling back the smooth PCF polarized postcritical boundary `B = ⋃ x ∈ primes f, hull f (f x)`
+to `geom π` yields `HasGeometricEtaleOpen π f hf`. -/
+theorem hasGeometricEtaleOpen_of_smooth_pcf_polarized {K : Type} [Field K] [CharZero K]
+    {X : Scheme.{0}} [AlgebraicGeometry.IsIntegral X] (π : X ⟶ Sp K) [IsProjective π] [Smooth π]
+    [GeometricallyIntegral π]
+    (hdim_pos : 1 ≤ topologicalKrullDim X) (f : X ⟶ X) (hf : f ≫ π = π)
+    {H : X.Line} (hH : H.IsAmple) {d : ℕ} (hd : 0 < d)
+    (hpol : (f.lineMap H).Isomorphic (H ^ (d : ℤ)))
+    (hpcf : IsPCF f) (hfin_primes : (primes f).Finite)
+    (hgen_not : ∀ x ∈ primes f, ∀ n : ℕ, (⇑f)^[n] (f x) ≠ genericPoint X)
+    (hpurity : ∀ z : X, z ∉ (⋃ x ∈ primes f, hull f (f x)) → f.EtaleAt z) :
+    HasGeometricEtaleOpen π f hf := by
+  have : IsFinite f := polarized_finite_of_isProjective π hdim_pos f hf hH hd hpol
+  have : IsDominant f := polarized_dominant_of_isProjective π hdim_pos f hf hH hd hpol
+  obtain ⟨hB_cl, hB_ne, hB_inv, _⟩ :=
+    smooth_pcf_polarized_etale_open π f hf hpcf hfin_primes hgen_not hpurity
+  let j : geom π ⟶ X := geomProj π
+  let f_Ω : geom π ⟶ geom π := Extension.baseMap π f hf (geomBase K)
+  let sq : IsPullback j (geomπ π) π (geomBase K) := .of_hasPullback ..
+  have hsurj_base : AlgebraicGeometry.Surjective (geomBase K) := ⟨fun y =>
+    ⟨⟨⊥, Ideal.isPrime_bot⟩, by
+      have hp1 : y.asIdeal = ⊥ := by
+        ext a
+        simp only [Ideal.mem_bot]
+        refine ⟨fun ha => ?_, fun h => h ▸ y.asIdeal.zero_mem⟩
+        by_contra ha0
+        exact y.isPrime.ne_top (Ideal.eq_top_of_isUnit_mem _ ha (isUnit_iff_ne_zero.mpr ha0))
+      apply PrimeSpectrum.ext
+      change Ideal.comap (algebraMap K (AlgebraicClosure K)) ⊥ = y.asIdeal
+      rw [Ideal.comap_bot_of_injective _ (algebraMap K (AlgebraicClosure K)).injective, hp1]⟩⟩
+  have hsurj_j : AlgebraicGeometry.Surjective j :=
+    MorphismProperty.of_isPullback sq.flip hsurj_base
+  refine ⟨inferInstance, j ⁻¹' (⋃ x ∈ primes f, hull f (f x)), hB_cl.preimage j.continuous, ?_, ?_, ?_⟩
+  · intro huniv
+    apply hB_ne
+    rw [eq_univ_iff_forall]
+    intro w
+    obtain ⟨v, hv⟩ := hsurj_j.surj w
+    have : v ∈ j ⁻¹' (⋃ x ∈ primes f, hull f (f x)) := by rw [huniv]; trivial
+    rw [← hv]
+    exact this
+  · intro z hz n
+    rw [Set.mem_preimage]
+    have hiter : ∀ m : ℕ, j ((⇑f_Ω)^[m] z) = (⇑f)^[m] (j z) := by
+      intro m
+      induction m with
+      | zero => rfl
+      | succ m ih =>
+        rw [Function.iterate_succ_apply', Function.iterate_succ_apply']
+        have hstep : j (f_Ω ((⇑f_Ω)^[m] z)) = f (j ((⇑f_Ω)^[m] z)) := by
+          rw [← Scheme.Hom.comp_apply, ← Scheme.Hom.comp_apply, (Extension.square π f hf (geomBase K)).w]
+        rw [hstep, ih]
+    rw [hiter n]
+    exact hB_inv (j z) hz n
+  · intro z hz
+    have hfz : j z ∉ (⋃ x ∈ primes f, hull f (f x)) := by
+      intro hmem
+      have hf_mem : f (j z) ∈ (⋃ x ∈ primes f, hull f (f x)) := by
+        have h1 := hB_inv (j z) hmem 1
+        rwa [Function.iterate_one] at h1
+      apply hz
+      change f_Ω z ∈ j ⁻¹' (⋃ x ∈ primes f, hull f (f x))
+      rw [Set.mem_preimage]
+      have hsq : j (f_Ω z) = f (j z) := by
+        change (f_Ω ≫ geomProj π) z = (geomProj π ≫ f) z
+        rw [(Extension.square π f hf (geomBase K)).w]
+      rw [hsq]
+      exact hf_mem
+    exact hpurity (j z) hfz
+
+/-- **Theorem 1.7 (`\label{th:L}`, smooth PCF polarized scheme-level specialization, arbitrary
+dimension, `main.tex` ll. 214–215)**: automatically extracts normality (`normal_of_smooth`),
+finiteness, dominance, and the postcritical invariant boundary `B = ⋃ x ∈ primes f, hull f (f x)`
+(`eq:open`), strictly for closed curve targets (`ClosedDimLeOne Y ∨ Y = univ`). -/
+theorem smooth_pcf_polarized_curve_targets_schemeDML {K : Type} [Field K] [CharZero K]
+    {X : Scheme.{0}} [AlgebraicGeometry.IsIntegral X] (π : X ⟶ Sp K) [IsProjective π] [Smooth π]
+    [GeometricallyIntegral π]
+    (hdim_pos : 1 ≤ topologicalKrullDim X) (f : X ⟶ X) (hf : f ≫ π = π)
+    {H : X.Line} (hH : H.IsAmple) {d : ℕ} (hd : 0 < d)
+    (hpol : (f.lineMap H).Isomorphic (H ^ (d : ℤ)))
+    (hpcf : IsPCF f) (hfin_primes : (primes f).Finite)
+    (hgen_not : ∀ x ∈ primes f, ∀ n : ℕ, (⇑f)^[n] (f x) ≠ genericPoint X)
+    (hpurity : ∀ z : X, z ∉ (⋃ x ∈ primes f, hull f (f x)) → f.EtaleAt z)
+    (hred : CurveTargetsArithmeticReductionAll)
+    (hstratum : CurveTargetsStratumReduction)
+    {Y : Set X} (hY : IsClosed Y) (hY_dim : ClosedDimLeOne Y ∨ Y = univ) :
+    ∀ x : X, Visits f x Y := by
+  have hopen := hasGeometricEtaleOpen_of_smooth_pcf_polarized π hdim_pos f hf hH hd hpol
+    hpcf hfin_primes hgen_not hpurity
+  exact curve_targets_normal_schemeDML_of_inputs π (normal_of_smooth π) f hf hH hd hpol hopen
+    hred hstratum (Y := Y) hY hY_dim
+
+/-- **Theorem 1.7 (`\label{th:L}`, smooth PCF polarized `FieldDML` curve-target specialization,
+arbitrary dimension, `main.tex` ll. 214–215)**: strictly restricted to closed curve targets
+(`ClosedDimLeOne Y ∨ Y = univ`) over every field extension `L/K`. -/
 theorem smooth_pcf_polarized_curve_targets_fieldDML {K : Type} [Field K] [CharZero K]
     {X : Scheme.{0}} [AlgebraicGeometry.IsIntegral X] (π : X ⟶ Sp K) [IsProjective π] [Smooth π]
     [GeometricallyIntegral π]
@@ -2879,86 +3743,17 @@ theorem smooth_pcf_polarized_curve_targets_fieldDML {K : Type} [Field K] [CharZe
     (hpcf : IsPCF f) (hfin_primes : (primes f).Finite)
     (hgen_not : ∀ x ∈ primes f, ∀ n : ℕ, (⇑f)^[n] (f x) ≠ genericPoint X)
     (hpurity : ∀ z : X, z ∉ (⋃ x ∈ primes f, hull f (f x)) → f.EtaleAt z)
-    (hred_all : ∀ (L : Type) [Field L] (e : Sp L ⟶ Sp K),
-      CurveTargetsArithmeticReduction (pullback.snd π e)
-        (Extension.baseMap π f hf e) (Extension.over π f hf e)) :
+    (hred : CurveTargetsArithmeticReductionAll)
+    (hstratum : CurveTargetsStratumReduction) :
     ∀ (L : Type) [Field L] (P : Sp L ⟶ X) (z : Sp L)
       (Y : Set (pullback π (P ≫ π) : Scheme.{0})),
       IsClosed Y →
       (ClosedDimLeOne Y ∨ Y = univ) →
       PeriodicTail (fun n => Extension.iteratePoint π f hf P n z ∈ Y) := by
-  have : IsFinite f := polarized_finite_of_isProjective π hdim_pos f hf hH hd hpol
-  have : IsDominant f := polarized_dominant_of_isProjective π hdim_pos f hf hH hd hpol
-  have _ := smooth_pcf_polarized_etale_open π f hf hpcf hfin_primes hgen_not hpurity
-  intro L _ P z Y hY hY_dim
-  let e : Sp L ⟶ Sp K := P ≫ π
-  have : CharZero L := charZero_of_injective_ringHom (Sp.pre e).injective
-  have hL_int : GeometricallyIntegral (pullback.snd π e) :=
-    MorphismProperty.of_isPullback (.of_hasPullback ..) inferInstance
-  have hL_proj : IsProjective (pullback.snd π e) :=
-    IsProjective.of_isPullback (.of_hasPullback ..) inferInstance
-  have : IsQuasiProjective π := IsProjective.isQuasiProjective π
-  have : LocallyOfFiniteType π := IsQuasiProjective.locallyOfFiniteType π
-  have : IsQuasiProjective (pullback.snd π e) := IsProjective.isQuasiProjective (pullback.snd π e)
-  have : AlgebraicGeometry.IsIntegral (pullback π e : Scheme.{0}) :=
-    GeometricallyIntegral.isIntegral_of_subsingleton (pullback.snd π e)
-  have : AlgebraicGeometry.IsNoetherian (pullback π e : Scheme.{0}) :=
-    qp_noetherian (pullback.snd π e)
-  have hL_dim : 1 ≤ topologicalKrullDim (pullback π e : Scheme.{0}) := by
-    rw [Extension.dimension π e _ _ (.of_hasPullback ..)]; exact hdim_pos
-  let j := pullback.fst π e
-  have : IsAffineHom e := inferInstance
-  have : IsAffineHom j :=
-    MorphismProperty.of_isPullback (IsPullback.of_hasPullback π e).flip inferInstance
-  have hH_L : (j.lineMap H).IsAmple := hH.pull_affine j
-  have hpol_L : ((Extension.baseMap π f hf e).lineMap (j.lineMap H)).Isomorphic
-      ((j.lineMap H) ^ (d : ℤ)) := by
-    have heq : (Extension.baseMap π f hf e).lineMap (j.lineMap H) = j.lineMap (f.lineMap H) := by
-      change ((Extension.baseMap π f hf e).lineMap.comp j.lineMap) H = _
-      rw [← Scheme.Hom.comp_lineMap, ← (Extension.square π f hf e).w, Scheme.Hom.comp_lineMap]
-      rfl
-    rw [heq, ← map_zpow]; exact hpol.pull j
-  have := polarized_finite_general (pullback.snd π e) hL_dim
-    (Extension.baseMap π f hf e) (Extension.over π f hf e) hH_L hd hpol_L
-  have := polarized_dominant_general (pullback.snd π e) hL_dim
-    (Extension.baseMap π f hf e) (Extension.over π f hf e) hH_L hd hpol_L
-  have hprop_L : IsProper (pullback.snd π e) := hL_proj.isProper
-  have : IsProper (Extension.baseMap π f hf e ≫ pullback.snd π e) := by
-    rw [Extension.over π f hf e]; exact hprop_L
-  have : IsProper (Extension.baseMap π f hf e) := IsProper.of_comp _ (pullback.snd π e)
-  have heq_fn := funext (Extension.point_eq π f hf P z)
-  change PeriodicTail (fun n => (fun i => Extension.iteratePoint π f hf P i z) n ∈ Y)
-  rw [heq_fn]
-  rcases hY_dim with hY1 | rfl
-  · by_cases hYu : Y = univ
-    · subst hYu
-      exact ⟨1, Nat.zero_lt_one, Filter.Eventually.of_forall fun _ => iff_of_true trivial trivial⟩
-    · by_cases hper : PeriodicTail (fun n => (⇑(Extension.baseMap π f hf e))^[n]
-          (Extension.iteratePoint π f hf P 0 z) ∈ Y)
-      · exact hper
-      · by_contra hnot_vis
-        obtain ⟨k, m, hk_pos, Z, C, hobs⟩ := DML.obstruction_of_bad
-          (Extension.baseMap π f hf e).continuous hY hnot_vis
-        have hZ_ge2 : 2 ≤ Order.height Z := hobs.dimension.2
-        have hY_ne_univ : Y ≠ univ := by
-          intro huniv
-          have hZ_sub : (Z : Set (pullback π e : Scheme.{0})) ⊆ Y := by rw [huniv]; exact subset_univ _
-          have hZ_le1 : Order.height Z ≤ 1 := hY1 Z hZ_sub
-          exact (not_le_of_gt (by decide : (1 : ℕ∞) < 2)) (hZ_ge2.trans hZ_le1)
-        have hoften : Often (Extension.baseMap π f hf e) (Extension.iteratePoint π f hf P 0 z) Y := by
-          apply frequently_atTop.mpr
-          intro N
-          have hk1 : 1 ≤ k := hk_pos
-          obtain ⟨n, hn_ge, hnC⟩ := frequently_atTop.mp hobs.target.hits N
-          refine ⟨k * n + m, ?_, ?_⟩
-          · have hkn : n ≤ k * n := Nat.le_mul_of_pos_left n hk1
-            omega
-          · rw [← DML.ap_apply (Extension.baseMap π f hf e) (Extension.iteratePoint π f hf P 0 z) k m n]
-            exact hobs.curve hnC
-        exact hper (periodicTail_of_arithmeticReduction (pullback.snd π e)
-          (Extension.baseMap π f hf e) (Extension.over π f hf e) (hred_all L e) hY hY_ne_univ hoften)
-  · exact ⟨1, Nat.zero_lt_one, Filter.Eventually.of_forall fun _ => iff_of_true trivial trivial⟩
-
+  have hopen := hasGeometricEtaleOpen_of_smooth_pcf_polarized π hdim_pos f hf hH hd hpol
+    hpcf hfin_primes hgen_not hpurity
+  exact curve_targets_normal_fieldDML_of_inputs π (normal_of_smooth π) f hf hH hd hpol hopen
+    hred hstratum
 
 end Theorem17Assembly
 

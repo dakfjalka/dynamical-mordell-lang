@@ -1801,17 +1801,601 @@ private theorem finite_morphisms_to_closed_point {K L : Type} [Field K] [CharZer
     (fun q : {Q : Sp L ⟶ X | Q zL = y ∧ Q ≫ π = e} => (⟨toRoot q, ⟨q, rfl⟩⟩ : Set.range toRoot))
     (fun a b hab => htoRoot_inj (congrArg Subtype.val hab)))
 
+/-- Finite field extension descent for `FieldDML`: if `π' : X ⟶ Sp K'` satisfies
+`π' ≫ eK = π` for a base-field homomorphism `eK : Sp K' ⟶ Sp K` and `f : X ⟶ X` preserves `π'`
+(hence `π`), then `FieldDML π' f hf'` implies `FieldDML π f hf`. -/
+theorem fieldDML_of_baseFieldHom {K K' : Type} [Field K] [Field K'] {X : Scheme.{0}}
+    (eK : Sp K' ⟶ Sp K) (π : X ⟶ Sp K) (π' : X ⟶ Sp K') (hX : π' ≫ eK = π)
+    (f : X ⟶ X) (hf' : f ≫ π' = π') (hf : f ≫ π = π)
+    (h : FieldDML π' f hf') : FieldDML π f hf := by
+  intro L _ P z Y hY
+  let u : (pullback π' (P ≫ π') : Scheme.{0}) ⟶ (pullback π (P ≫ π) : Scheme.{0}) :=
+    pullback.lift (pullback.fst π' (P ≫ π')) (pullback.snd π' (P ≫ π'))
+      (by rw [← hX, ← Category.assoc, pullback.condition, Category.assoc]; rfl)
+  have hu : ∀ n : ℕ,
+      Extension.iteratePoint π' f hf' P n ≫ u = Extension.iteratePoint π f hf P n := fun n => by
+    apply pullback.hom_ext
+    · rw [Category.assoc, pullback.lift_fst, Extension.iteratePoint, pullback.lift_fst,
+        Extension.iteratePoint, pullback.lift_fst]
+    · rw [Category.assoc, pullback.lift_snd, Extension.iteratePoint, pullback.lift_snd,
+        Extension.iteratePoint, pullback.lift_snd]
+  obtain ⟨p, hp, hper⟩ := h L P z (u ⁻¹' Y) (hY.preimage u.continuous)
+  refine ⟨p, hp, ?_⟩
+  filter_upwards [hper] with n hn
+  have hiff : ∀ m : ℕ, (Extension.iteratePoint π' f hf' P m z ∈ u ⁻¹' Y ↔
+      Extension.iteratePoint π f hf P m z ∈ Y) := fun m => by
+    rw [Set.mem_preimage, ← Scheme.Hom.comp_apply, hu m]
+  exact ⟨fun hm => (hiff n).mp (hn.mp ((hiff (n + p)).mpr hm)),
+    fun hm => (hiff (n + p)).mp (hn.mpr ((hiff n).mpr hm))⟩
+
+/-- Every finite morphism `eK : Sp K' ⟶ Sp K` between spectra of fields is projective. -/
+theorem isProjective_sp_of_isFinite {K K' : Type} [Field K] [Field K']
+    (eK : Sp K' ⟶ Sp K) [IsFinite eK] : IsProjective eK := by
+  let _ : Algebra K K' := (Sp.pre eK).toAlgebra
+  have hfin_ring : (Sp.pre eK).Finite := by
+    have := ‹IsFinite eK›
+    rw [← Sp.map_pre eK] at this
+    exact (IsFinite.SpecMap_iff (CommRingCat.ofHom (Sp.pre eK))).mp this
+  have : Module.Finite K K' := hfin_ring
+  obtain ⟨n, b, hb_span⟩ := Module.Finite.exists_fin (R := K) (M := K')
+  let m : ℕ := n + 1
+  let Idx := {k : Fin m // k ≠ (0 : Fin m)}
+  let v : Fin m → K' := Fin.cons 1 b
+  have hv0 : v 0 = 1 := rfl
+  have hv : PSpace.Unimod v := by
+    rw [PSpace.Unimod, Ideal.eq_top_iff_one]
+    exact Ideal.subset_span ⟨0, hv0⟩
+  let bIdx : Idx → K' := fun k => v k.1
+  let evZ : MvPolynomial Idx (ULift.{0} ℤ) →+* K' :=
+    MvPolynomial.eval₂Hom ((Int.castRingHom K').comp (ULift.ringEquiv (R := ℤ)).toRingHom) bIdx
+  have hterm : eK ≫ terminal.from (Sp K) =
+      Spec.map (CommRingCat.ofHom evZ) ≫
+        terminal.from (Spec (CommRingCat.of (MvPolynomial Idx (ULift.{0} ℤ)))) :=
+    Subsingleton.elim _ _
+  let pt : Sp K' ⟶ 𝔸(Idx; Sp K) :=
+    pullback.lift eK (Spec.map (CommRingCat.ofHom evZ)) hterm
+  have hpt_fst : pt ≫ (𝔸(Idx; Sp K) ↘ Sp K) = eK := pullback.lift_fst _ _ _
+  let ev : Γ(𝔸(Idx; Sp K), ⊤) →+* K' :=
+    ((Scheme.ΓSpecIso (CommRingCat.of K')).hom.hom).comp pt.appTop.hom
+  have hev_coord : ∀ k : Idx, ev (AffineSpace.coord (Sp K) k) = v k.1 := fun k => by
+    have hpt_snd : pt ≫ pullback.snd (terminal.from (Sp K))
+        (terminal.from (Spec (CommRingCat.of (MvPolynomial Idx (ULift.{0} ℤ))))) =
+        Spec.map (CommRingCat.ofHom evZ) := pullback.lift_snd _ _ _
+    have hnat := congrArg (fun φ : CommRingCat.of (MvPolynomial Idx (ULift.{0} ℤ)) ⟶ Γ(Sp K', ⊤) =>
+        φ.hom (MvPolynomial.X k))
+      (Scheme.ΓSpecIso_inv_naturality (CommRingCat.ofHom evZ))
+    have h1 : (Scheme.ΓSpecIso (CommRingCat.of K')).inv (evZ (MvPolynomial.X k)) =
+        (Spec.map (CommRingCat.ofHom evZ)).appTop
+          ((Scheme.ΓSpecIso (CommRingCat.of (MvPolynomial Idx (ULift.{0} ℤ)))).inv (MvPolynomial.X k)) :=
+      hnat
+    have h2 : (pt ≫ pullback.snd (terminal.from (Sp K))
+        (terminal.from (Spec (CommRingCat.of (MvPolynomial Idx (ULift.{0} ℤ)))))).appTop
+        ((Scheme.ΓSpecIso (CommRingCat.of (MvPolynomial Idx (ULift.{0} ℤ)))).inv (MvPolynomial.X k)) =
+        pt.appTop (AffineSpace.coord (Sp K) k) := rfl
+    rw [hpt_snd] at h2
+    have h3 : (Scheme.ΓSpecIso (CommRingCat.of K')).hom (pt.appTop (AffineSpace.coord (Sp K) k)) =
+        evZ (MvPolynomial.X k) := by
+      have := congrArg (Scheme.ΓSpecIso (CommRingCat.of K')).hom (h2.symm.trans h1.symm)
+      simpa using this
+    exact h3.trans (MvPolynomial.eval₂Hom_X' _ bIdx k)
+  let φK : Γ(Sp K, ⊤) ≃+* K := (Scheme.ΓSpecIso (CommRingCat.of K)).commRingCatIsoToRingEquiv
+  let ι_aff : K →+* Γ(𝔸(Idx; Sp K), ⊤) :=
+    ((𝔸(Idx; Sp K) ↘ Sp K).appTop.hom).comp φK.symm.toRingHom
+  have hev_ι : ∀ a : K, ev (ι_aff a) = algebraMap K K' a := fun a => by
+    change (Scheme.ΓSpecIso (CommRingCat.of K')).hom (pt.appTop (ι_aff a)) = algebraMap K K' a
+    dsimp only [ι_aff]
+    change (Scheme.ΓSpecIso (CommRingCat.of K')).hom
+      (pt.appTop ((𝔸(Idx; Sp K) ↘ Sp K).appTop (φK.symm a))) = algebraMap K K' a
+    have hpt_app : pt.appTop ((𝔸(Idx; Sp K) ↘ Sp K).appTop (φK.symm a)) =
+        (pt ≫ (𝔸(Idx; Sp K) ↘ Sp K)).appTop (φK.symm a) := rfl
+    rw [hpt_app, hpt_fst]
+    have hnat := congrArg (fun φ : CommRingCat.of K ⟶ Γ(Sp K', ⊤) => φ.hom a)
+      (Scheme.ΓSpecIso_inv_naturality (CommRingCat.ofHom (Sp.pre eK)))
+    have hsp : Spec.map (CommRingCat.ofHom (Sp.pre eK)) = eK := Sp.map_pre eK
+    rw [hsp] at hnat
+    have h2 : (Scheme.ΓSpecIso (CommRingCat.of K')).hom
+        ((Scheme.ΓSpecIso (CommRingCat.of K')).inv (Sp.pre eK a)) =
+        (Scheme.ΓSpecIso (CommRingCat.of K')).hom (eK.appTop ((Scheme.ΓSpecIso (CommRingCat.of K)).inv a)) :=
+      congrArg (Scheme.ΓSpecIso (CommRingCat.of K')).hom hnat
+    have h3 : (Scheme.ΓSpecIso (CommRingCat.of K')).hom
+        ((Scheme.ΓSpecIso (CommRingCat.of K')).inv (Sp.pre eK a)) = Sp.pre eK a :=
+      congrArg (fun φ => φ (Sp.pre eK a)) (Scheme.ΓSpecIso (CommRingCat.of K')).inv_hom_id
+    rw [h3] at h2
+    exact h2.symm
+  have hev_surj : Function.Surjective ev := by
+    intro x
+    have hspan : x ∈ Submodule.span K (Set.range b) := by rw [hb_span]; trivial
+    rw [Submodule.mem_span_range_iff_exists_fun] at hspan
+    obtain ⟨c, rfl⟩ := hspan
+    refine ⟨∑ i : Fin n, ι_aff (c i) * AffineSpace.coord (Sp K) ⟨i.succ, Fin.succ_ne_zero i⟩, ?_⟩
+    rw [map_sum]
+    have hCi : ∀ i : Fin n,
+        ev (ι_aff (c i) * AffineSpace.coord (Sp K) ⟨i.succ, Fin.succ_ne_zero i⟩) = c i • b i := fun i => by
+      rw [map_mul, hev_ι (c i), hev_coord ⟨i.succ, Fin.succ_ne_zero i⟩]
+      exact (Algebra.smul_def (c i) (b i)).symm
+    simp_rw [hCi]
+  have hSpec_cl : IsClosedImmersion (Spec.map (CommRingCat.ofHom ev)) := by
+    let R_aff := Γ(𝔸(Idx; Sp K), ⊤)
+    let f : Sp K' ⟶ Spec R_aff := Spec.map (CommRingCat.ofHom ev)
+    have hcl_emb : Topology.IsClosedEmbedding f := by
+      have hind : Topology.IsInducing f := ⟨by
+        ext s
+        change IsOpen s ↔ ∃ U : Set (Spec R_aff), IsOpen U ∧ f ⁻¹' U = s
+        constructor
+        · intro hs
+          by_cases hne : s.Nonempty
+          · obtain ⟨y, hy⟩ := hne
+            have hsu : s = Set.univ := by ext z; exact ⟨fun _ => trivial, fun _ => Subsingleton.elim z y ▸ hy⟩
+            exact ⟨Set.univ, isOpen_univ, by rw [hsu, Set.preimage_univ]⟩
+          · have hse : s = ∅ := Set.not_nonempty_iff_eq_empty.mp hne
+            exact ⟨∅, isOpen_empty, by rw [hse, Set.preimage_empty]⟩
+        · rintro ⟨U, hU, rfl⟩
+          exact f.continuous.isOpen_preimage U hU⟩
+      have hinj : Function.Injective f := fun y₁ y₂ _ => Subsingleton.elim y₁ y₂
+      have hrange_cl : IsClosed (Set.range f) := by
+        have hrange_eq : Set.range f = PrimeSpectrum.zeroLocus (RingHom.ker ev : Set ↑R_aff) := by
+          ext p
+          let p' : PrimeSpectrum ↑R_aff := p
+          change p' ∈ Set.range f ↔ p' ∈ PrimeSpectrum.zeroLocus (RingHom.ker ev : Set ↑R_aff)
+          rw [PrimeSpectrum.mem_zeroLocus]
+          constructor
+          · rintro ⟨y, rfl⟩ r hr
+            change ev r ∈ y.asIdeal
+            rw [RingHom.mem_ker.mp hr]; exact y.asIdeal.zero_mem
+          · intro hp
+            have hsurj_ring : Function.Surjective ev := hev_surj
+            have hmax_ker : (RingHom.ker ev).IsMaximal := by
+              let eQ := RingHom.quotientKerEquivOfSurjective hsurj_ring
+              rw [Ideal.Quotient.maximal_ideal_iff_isField_quotient]
+              refine ⟨⟨0, 1, fun h => by
+                have h1 : (0 : K') = 1 := by
+                  rw [← map_zero eQ, ← map_one eQ]; exact congrArg eQ h
+                exact one_ne_zero h1.symm⟩,
+                mul_comm, fun {a} ha => ?_⟩
+              obtain ⟨b, hb⟩ := eQ.surjective (eQ a)⁻¹
+              exact ⟨b, eQ.injective (by rw [map_mul, hb, mul_inv_cancel₀ ((eQ.map_ne_zero_iff).mpr ha), map_one])⟩
+            have hbot_prime : Ideal.IsPrime (⊥ : Ideal K') :=
+              ⟨fun htop => one_ne_zero ((Ideal.eq_top_iff_one (I := (⊥ : Ideal K'))).mp htop),
+               fun hmul => (mul_eq_zero.mp hmul).elim (fun hx => Or.inl (Ideal.mem_bot.mpr hx))
+                 (fun hy => Or.inr (Ideal.mem_bot.mpr hy))⟩
+            refine ⟨⟨⊥, hbot_prime⟩, ?_⟩
+            apply PrimeSpectrum.ext
+            have hker_le : RingHom.ker ev ≤ p'.asIdeal := fun r hr => hp hr
+            have hp_eq : p'.asIdeal = RingHom.ker ev :=
+              (hmax_ker.eq_of_le p'.isPrime.ne_top hker_le).symm
+            ext r
+            change r ∈ RingHom.ker ev ↔ r ∈ p'.asIdeal
+            rw [hp_eq]
+        rw [hrange_eq]
+        exact PrimeSpectrum.isClosed_zeroLocus _
+      exact ⟨⟨hind, hinj⟩, hrange_cl⟩
+    have hsurj_stalk : SurjectiveOnStalks f := by
+      refine ⟨fun y => ?_⟩
+      intro s
+      obtain ⟨W, hW, t, rfl⟩ := TopCat.Presheaf.exists_germ_eq (Sp K').presheaf s (x := y)
+      have hW_top : W = ⊤ := by
+        ext z; exact ⟨fun _ => trivial, fun _ => Subsingleton.elim z y ▸ hW⟩
+      subst hW_top
+      let eR := Scheme.ΓSpecIso R_aff
+      let eK' := Scheme.ΓSpecIso (CommRingCat.of K')
+      obtain ⟨p, hp⟩ := hev_surj (eK'.hom t)
+      refine ⟨(Spec R_aff).presheaf.germ ⊤ (f y) trivial (eR.inv p), ?_⟩
+      have h1 := congrArg (fun φ => φ.hom (eR.inv p)) (Scheme.Hom.germ_stalkMap f ⊤ y trivial)
+      dsimp only [CommRingCat.hom_comp, RingHom.coe_comp, Function.comp_apply] at h1
+      rw [h1]
+      have hnat : CommRingCat.ofHom ev ≫ eK'.inv = eR.inv ≫ f.appTop :=
+        Scheme.ΓSpecIso_inv_naturality (CommRingCat.ofHom ev)
+      have h2 : f.app ⊤ (eR.inv p) = t := by
+        have h3 : (Scheme.ΓSpecIso (CommRingCat.of K')).hom
+            ((Scheme.ΓSpecIso (CommRingCat.of K')).inv (ev p)) =
+            (Scheme.ΓSpecIso (CommRingCat.of K')).hom (f.app ⊤ (eR.inv p)) :=
+          congrArg (fun φ : CommRingCat.of Γ(𝔸(Idx; Sp K), ⊤) ⟶ Γ(Sp K', ⊤) =>
+            (Scheme.ΓSpecIso (CommRingCat.of K')).hom (φ.hom p)) hnat
+        have h4 : (Scheme.ΓSpecIso (CommRingCat.of K')).hom
+            ((Scheme.ΓSpecIso (CommRingCat.of K')).inv (ev p)) = ev p :=
+          congrArg (fun φ => φ (ev p)) (Scheme.ΓSpecIso (CommRingCat.of K')).inv_hom_id
+        rw [h4, hp] at h3
+        exact eK'.commRingCatIsoToRingEquiv.injective h3.symm
+      change (Sp K').presheaf.germ (f ⁻¹ᵁ ⊤) y trivial (f.app ⊤ (eR.inv p)) =
+        (Sp K').presheaf.germ ⊤ y hW t
+      rw [h2]
+      congr 1
+    exact IsClosedImmersion.mk (toSurjectiveOnStalks := hsurj_stalk) hcl_emb
+  let f_aff : Sp K' ⟶ 𝔸(Idx; Sp K) :=
+    Spec.map (CommRingCat.ofHom ev) ≫ (Scheme.isoSpec (𝔸(Idx; Sp K))).inv
+  have hf_aff_imm : IsImmersion f_aff := by
+    dsimp only [f_aff]
+    have : IsImmersion (Scheme.isoSpec (𝔸(Idx; Sp K))).inv := inferInstance
+    exact IsImmersion.comp (Spec.map (CommRingCat.ofHom ev)) (Scheme.isoSpec (𝔸(Idx; Sp K))).inv
+  let j : Sp K' ⟶ Sp K ⨯ PSpace (Fin m) :=
+    f_aff ≫ PSpace.ofAffine (Sp K) (0 : Fin m)
+  have hj_imm : IsImmersion j :=
+    IsImmersion.comp f_aff (PSpace.ofAffine (Sp K) (0 : Fin m))
+  have hf_aff_eq_pt : f_aff = pt := by
+    have h1 : f_aff ≫ (Scheme.isoSpec (𝔸(Idx; Sp K))).hom = Spec.map (CommRingCat.ofHom ev) := by
+      dsimp only [f_aff]; rw [Category.assoc, Iso.inv_hom_id, Category.comp_id]
+    apply (cancel_mono (Scheme.isoSpec (𝔸(Idx; Sp K))).hom).mp
+    rw [h1]
+    apply ext_of_isAffine
+    ext x
+    have hnat : CommRingCat.ofHom ev ≫ (Scheme.ΓSpecIso (CommRingCat.of K')).inv =
+        (Scheme.ΓSpecIso Γ(𝔸(Idx; Sp K), ⊤)).inv ≫ (Spec.map (CommRingCat.ofHom ev)).appTop :=
+      Scheme.ΓSpecIso_inv_naturality (CommRingCat.ofHom ev)
+    have hpt_app : ∀ r : Γ(𝔸(Idx; Sp K), ⊤), pt.appTop r = (Scheme.ΓSpecIso (CommRingCat.of K')).inv (ev r) := fun r => by
+      dsimp only [ev]
+      exact ((Scheme.ΓSpecIso (CommRingCat.of K')).commRingCatIsoToRingEquiv.symm_apply_apply (pt.appTop r)).symm
+    rw [Scheme.Hom.comp_appTop]
+    have hiso : (Scheme.isoSpec (𝔸(Idx; Sp K))).hom.appTop = (Scheme.ΓSpecIso Γ(𝔸(Idx; Sp K), ⊤)).hom := by
+      simp [Scheme.isoSpec]
+    rw [hiso]
+    have h5 : ((Scheme.ΓSpecIso Γ(𝔸(Idx; Sp K), ⊤)).hom ≫ pt.appTop).hom x =
+        pt.appTop.hom ((Scheme.ΓSpecIso Γ(𝔸(Idx; Sp K), ⊤)).hom.hom x : Γ(𝔸(Idx; Sp K), ⊤)) := rfl
+    change (Spec.map (CommRingCat.ofHom ev)).appTop.hom x =
+      ((Scheme.ΓSpecIso Γ(𝔸(Idx; Sp K), ⊤)).hom ≫ pt.appTop).hom x
+    rw [h5, hpt_app]
+    have h6 := congrArg (fun φ : CommRingCat.of Γ(𝔸(Idx; Sp K), ⊤) ⟶ Γ(Sp K', ⊤) =>
+        φ.hom ((Scheme.ΓSpecIso Γ(𝔸(Idx; Sp K), ⊤)).hom.hom x)) hnat
+    have h7 : (Scheme.ΓSpecIso Γ(𝔸(Idx; Sp K), ⊤)).inv.hom
+        ((Scheme.ΓSpecIso Γ(𝔸(Idx; Sp K), ⊤)).hom.hom x) = x :=
+      congrArg (fun φ => φ.hom x) (Scheme.ΓSpecIso Γ(𝔸(Idx; Sp K), ⊤)).hom_inv_id
+    exact (congrArg (Scheme.Hom.appTop (Spec.map (CommRingCat.ofHom ev))).hom h7).symm.trans h6.symm
+  have hj_fst : j ≫ prod.fst = eK := by
+    dsimp only [j]
+    rw [Category.assoc, PSpace.ofAffine_fst, hf_aff_eq_pt, hpt_fst]
+  have h1 : prod.lift eK (PSpace.ofVec v hv).hom = j := by
+    let fA : Sp K' ⟶ PSpace (Fin m) := j ≫ prod.snd
+    have hfA_chart : (⊤ : (Sp K').Opens) ≤ fA ⁻¹ᵁ PSpace.chart (0 : Fin m) := by
+      intro z _
+      have hmem : PSpace.ofAffine (Sp K) (0 : Fin m) (f_aff z) ∈
+          PSpace.relChart (Sp K) (0 : Fin m) := by
+        rw [← PSpace.opensRange_ofAffine (Sp K) (0 : Fin m)]
+        exact ⟨f_aff z, rfl⟩
+      exact hmem
+    have hv0_unit : IsUnit (Sp.raw (v 0)) := by
+      rw [hv0, map_one]
+      exact isUnit_one
+    have hfA_coords : PSpace.HasCoords fA (fun i : Fin m => Sp.raw (v i)) := by
+      refine PSpace.HasCoords.of_mul_appLE_ratio (f := fA) (0 : Fin m) hfA_chart hv0_unit
+        (fun i hi z => ?_)
+      let g_of : 𝔸(Idx; Sp K) ⟶ PSpace (Fin m) := PSpace.ofAffine (Sp K) (0 : Fin m) ≫ prod.snd
+      have hg_of_le : (⊤ : 𝔸(Idx; Sp K).Opens) ≤ g_of ⁻¹ᵁ PSpace.chart (0 : Fin m) := by
+        intro w _
+        have hmem : PSpace.ofAffine (Sp K) (0 : Fin m) w ∈ PSpace.relChart (Sp K) (0 : Fin m) := by
+          rw [← PSpace.opensRange_ofAffine (Sp K) (0 : Fin m)]
+          exact ⟨w, rfl⟩
+        exact hmem
+      have hrat := PSpace.ofAffine_ratio (Sp K) (0 : Fin m) ⟨i, hi⟩
+      have hfA_eq : fA = f_aff ≫ g_of := by
+        dsimp only [fA, j, g_of]; simp only [Category.assoc]
+      have h1' : g_of.appLE (PSpace.chart (0 : Fin m)) ⊤ hg_of_le (PSpace.ratio (0 : Fin m) i) =
+          AffineSpace.coord (Sp K) ⟨i, hi⟩ := hrat
+      have hinv_iso : ∀ y : Γ(𝔸(Idx; Sp K), ⊤),
+          (Scheme.isoSpec (𝔸(Idx; Sp K))).inv.appTop y =
+            (Scheme.ΓSpecIso Γ(𝔸(Idx; Sp K), ⊤)).inv y := fun y => by
+        have hhom : (Scheme.isoSpec (𝔸(Idx; Sp K))).hom.appTop =
+            (Scheme.ΓSpecIso Γ(𝔸(Idx; Sp K), ⊤)).hom := by simp [Scheme.isoSpec]
+        have hcomp : (Scheme.isoSpec (𝔸(Idx; Sp K))).hom.appTop
+            ((Scheme.isoSpec (𝔸(Idx; Sp K))).inv.appTop y) = y := by
+          have h1 : ((Scheme.isoSpec (𝔸(Idx; Sp K))).hom ≫
+              (Scheme.isoSpec (𝔸(Idx; Sp K))).inv).appTop y = y := by
+            rw [(Scheme.isoSpec (𝔸(Idx; Sp K))).hom_inv_id]
+            exact congrArg (fun φ => φ y) (Scheme.Hom.id_app (X := 𝔸(Idx; Sp K)) (U := ⊤))
+          rw [Scheme.Hom.comp_appTop] at h1
+          exact h1
+        rw [hhom] at hcomp
+        have h2 := congrArg (Scheme.ΓSpecIso Γ(𝔸(Idx; Sp K), ⊤)).inv hcomp
+        have h3 : (Scheme.ΓSpecIso Γ(𝔸(Idx; Sp K), ⊤)).inv
+            ((Scheme.ΓSpecIso Γ(𝔸(Idx; Sp K), ⊤)).hom ((Scheme.isoSpec (𝔸(Idx; Sp K))).inv.appTop y)) =
+            (Scheme.isoSpec (𝔸(Idx; Sp K))).inv.appTop y :=
+          congrArg (fun φ => φ ((Scheme.isoSpec (𝔸(Idx; Sp K))).inv.appTop y))
+            (Scheme.ΓSpecIso Γ(𝔸(Idx; Sp K), ⊤)).hom_inv_id
+        exact h3.symm.trans h2
+      have hfa_coord : f_aff.appTop (AffineSpace.coord (Sp K) ⟨i, hi⟩) =
+          (Scheme.ΓSpecIso (CommRingCat.of K')).inv (v i) := by
+        have hfa_spec : f_aff.appTop (AffineSpace.coord (Sp K) ⟨i, hi⟩) =
+            (Spec.map (CommRingCat.ofHom ev)).appTop
+              ((Scheme.ΓSpecIso Γ(𝔸(Idx; Sp K), ⊤)).inv (AffineSpace.coord (Sp K) ⟨i, hi⟩)) := by
+          dsimp only [f_aff]
+          rw [Scheme.Hom.comp_appTop]
+          change (Spec.map (CommRingCat.ofHom ev)).appTop
+            ((Scheme.isoSpec (𝔸(Idx; Sp K))).inv.appTop (AffineSpace.coord (Sp K) ⟨i, hi⟩)) = _
+          rw [hinv_iso]
+        rw [hfa_spec]
+        have hsp_ev : ∀ a : Γ(𝔸(Idx; Sp K), ⊤),
+            (Spec.map (CommRingCat.ofHom ev)).appTop ((Scheme.ΓSpecIso Γ(𝔸(Idx; Sp K), ⊤)).inv a) =
+              (Scheme.ΓSpecIso (CommRingCat.of K')).inv (ev a) := fun a =>
+          (congrArg (fun φ => φ a) (Scheme.ΓSpecIso_inv_naturality (CommRingCat.ofHom ev))).symm
+        rw [hsp_ev, hev_coord ⟨i, hi⟩]
+      have hnat_fa := congrArg
+        (fun φ => φ (g_of.appLE (PSpace.chart (0 : Fin m)) ⊤ hg_of_le (PSpace.ratio (0 : Fin m) i)))
+        (f_aff.naturality (i := (homOfLE (le_top : g_of ⁻¹ᵁ PSpace.chart (0 : Fin m) ≤ ⊤)).op))
+      have hgerm_res : ∀ {U V : (Sp K').Opens} (hUV : U ≤ V) (hzU : z ∈ U) (x : Γ(Sp K', V)),
+          ((Sp K').germOs U z hzU) ((Sp K').presheaf.map (homOfLE hUV).op x) =
+            ((Sp K').germOs V z (hUV hzU)) x := fun hUV hzU x => by
+        have h := congrArg (fun φ => φ x)
+          ((Sp K').presheaf.germ_res (homOfLE hUV) z hzU)
+        exact h
+      have hraw_eq : ∀ a : K', ((Sp K').germOs ⊤ z trivial)
+          ((Scheme.ΓSpecIso (CommRingCat.of K')).inv a) = Sp.raw a z := fun a => by
+        rw [Sp.raw, RingHom.pi_apply]
+        let f_pt : Sp ((Sp K').Os z) ⟶ Sp K' := ((Sp K').ptOs z).hom
+        have hsp_pt : Sp.map ((Sp K').ptOs z).toRingHom = f_pt :=
+          Sp.map_pre f_pt
+        have hnat_pt : (Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).inv (((Sp K').ptOs z).toRingHom a) =
+            f_pt.appTop ((Scheme.ΓSpecIso (CommRingCat.of K')).inv a) := by
+          have h := congrArg (fun φ : CommRingCat.of K' ⟶ Γ(Sp ((Sp K').Os z), ⊤) => φ.hom a)
+            (Scheme.ΓSpecIso_inv_naturality (CommRingCat.ofHom ((Sp K').ptOs z).toRingHom))
+          change (Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).inv (((Sp K').ptOs z).toRingHom a) =
+            (Sp.map ((Sp K').ptOs z).toRingHom).appTop ((Scheme.ΓSpecIso (CommRingCat.of K')).inv a) at h
+          rwa [hsp_pt] at h
+        have h1 : (Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).hom
+            (f_pt.appTop ((Scheme.ΓSpecIso (CommRingCat.of K')).inv a)) =
+            ((Sp K').germOs ⊤ z trivial) ((Scheme.ΓSpecIso (CommRingCat.of K')).inv a) := by
+          have hf := congrArg (fun φ : Γ(Sp K', ⊤) ⟶ Γ(Spec (CommRingCat.of ((Sp K').Os z)), ⊤) =>
+              ((Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).hom).hom
+                (φ.hom ((Scheme.ΓSpecIso (CommRingCat.of K')).inv a)))
+            (Scheme.fromSpecStalk_appTop (X := Sp K') (x := z))
+          have hinv : (Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).hom
+              ((Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).inv
+                (((Sp K').germOs ⊤ z trivial) ((Scheme.ΓSpecIso (CommRingCat.of K')).inv a))) =
+              ((Sp K').germOs ⊤ z trivial) ((Scheme.ΓSpecIso (CommRingCat.of K')).inv a) :=
+            congrArg (fun φ => φ (((Sp K').germOs ⊤ z trivial) ((Scheme.ΓSpecIso (CommRingCat.of K')).inv a)))
+              (Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).inv_hom_id
+          exact hf.trans hinv
+        have h2 := congrArg (Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).hom hnat_pt
+        have h3 : (Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).hom
+            ((Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).inv (((Sp K').ptOs z).toRingHom a)) =
+            ((Sp K').ptOs z).toRingHom a :=
+          congrArg (fun φ => φ (((Sp K').ptOs z).toRingHom a))
+            (Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).inv_hom_id
+        rw [h3] at h2
+        exact h1.symm.trans h2.symm
+      have hraw_eq : ∀ a : K', ((Sp K').germOs ⊤ z trivial)
+          ((Scheme.ΓSpecIso (CommRingCat.of K')).inv a) = Sp.raw a z := fun a => by
+        rw [Sp.raw, RingHom.pi_apply]
+        let f_pt : Sp ((Sp K').Os z) ⟶ Sp K' := ((Sp K').ptOs z).hom
+        have hsp_pt : Sp.map ((Sp K').ptOs z).toRingHom = f_pt :=
+          Sp.map_pre f_pt
+        have hnat_pt : (Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).inv (((Sp K').ptOs z).toRingHom a) =
+            f_pt.appTop ((Scheme.ΓSpecIso (CommRingCat.of K')).inv a) := by
+          have h := congrArg (fun φ : CommRingCat.of K' ⟶ Γ(Sp ((Sp K').Os z), ⊤) => φ.hom a)
+            (Scheme.ΓSpecIso_inv_naturality (CommRingCat.ofHom ((Sp K').ptOs z).toRingHom))
+          change (Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).inv (((Sp K').ptOs z).toRingHom a) =
+            (Sp.map ((Sp K').ptOs z).toRingHom).appTop ((Scheme.ΓSpecIso (CommRingCat.of K')).inv a) at h
+          rwa [hsp_pt] at h
+        have h1 : (Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).hom
+            (f_pt.appTop ((Scheme.ΓSpecIso (CommRingCat.of K')).inv a)) =
+            ((Sp K').germOs ⊤ z trivial) ((Scheme.ΓSpecIso (CommRingCat.of K')).inv a) := by
+          have hf := congrArg (fun φ : Γ(Sp K', ⊤) ⟶ Γ(Spec (CommRingCat.of ((Sp K').Os z)), ⊤) =>
+              ((Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).hom).hom
+                (φ.hom ((Scheme.ΓSpecIso (CommRingCat.of K')).inv a)))
+            (Scheme.fromSpecStalk_appTop (X := Sp K') (x := z))
+          have hinv : (Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).hom
+              ((Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).inv
+                (((Sp K').germOs ⊤ z trivial) ((Scheme.ΓSpecIso (CommRingCat.of K')).inv a))) =
+              ((Sp K').germOs ⊤ z trivial) ((Scheme.ΓSpecIso (CommRingCat.of K')).inv a) :=
+            congrArg (fun φ => φ (((Sp K').germOs ⊤ z trivial) ((Scheme.ΓSpecIso (CommRingCat.of K')).inv a)))
+              (Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).inv_hom_id
+          exact hf.trans hinv
+        have h2 := congrArg (Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).hom hnat_pt
+        have h3 : (Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).hom
+            ((Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).inv (((Sp K').ptOs z).toRingHom a)) =
+            ((Sp K').ptOs z).toRingHom a :=
+          congrArg (fun φ => φ (((Sp K').ptOs z).toRingHom a))
+            (Scheme.ΓSpecIso (CommRingCat.of ((Sp K').Os z))).inv_hom_id
+        rw [h3] at h2
+        exact h1.symm.trans h2.symm
+      have hgerm_eval : ((Sp K').germOs ⊤ z trivial)
+          (fA.appLE (PSpace.chart (0 : Fin m)) ⊤ hfA_chart (PSpace.ratio (0 : Fin m) i)) =
+          Sp.raw (v i) z := by
+        have hz_faff : z ∈ f_aff ⁻¹ᵁ (g_of ⁻¹ᵁ PSpace.chart (0 : Fin m)) :=
+          hfA_chart trivial
+        have hstep1 : ((Sp K').germOs ⊤ z trivial)
+              (fA.appLE (PSpace.chart (0 : Fin m)) ⊤ hfA_chart (PSpace.ratio (0 : Fin m) i)) =
+              ((Sp K').germOs (f_aff ⁻¹ᵁ (g_of ⁻¹ᵁ PSpace.chart (0 : Fin m))) z hz_faff)
+                (f_aff.app (g_of ⁻¹ᵁ PSpace.chart (0 : Fin m))
+                  (g_of.app (PSpace.chart (0 : Fin m)) (PSpace.ratio (0 : Fin m) i))) := by
+          have hres1 : ((Sp K').germOs ⊤ z trivial)
+              (fA.appLE (PSpace.chart (0 : Fin m)) ⊤ hfA_chart (PSpace.ratio (0 : Fin m) i)) =
+              ((Sp K').germOs (f_aff ⁻¹ᵁ (g_of ⁻¹ᵁ PSpace.chart (0 : Fin m))) z hz_faff)
+                (fA.app (PSpace.chart (0 : Fin m)) (PSpace.ratio (0 : Fin m) i)) :=
+            hgerm_res hfA_chart trivial (fA.app (PSpace.chart (0 : Fin m)) (PSpace.ratio (0 : Fin m) i))
+          have hcomp_app : (f_aff ≫ g_of).app (PSpace.chart (0 : Fin m)) (PSpace.ratio (0 : Fin m) i) =
+              f_aff.app (g_of ⁻¹ᵁ PSpace.chart (0 : Fin m))
+                (g_of.app (PSpace.chart (0 : Fin m)) (PSpace.ratio (0 : Fin m) i)) :=
+            congrArg (fun φ => φ (PSpace.ratio (0 : Fin m) i))
+              (Scheme.Hom.comp_app f_aff g_of (PSpace.chart (0 : Fin m)))
+          exact hres1.trans (congrArg _ (by
+            change (f_aff ≫ g_of).app (PSpace.chart (0 : Fin m)) (PSpace.ratio (0 : Fin m) i) = _
+            exact hcomp_app))
+        have hstep2 : ((Sp K').germOs (f_aff ⁻¹ᵁ (g_of ⁻¹ᵁ PSpace.chart (0 : Fin m))) z hz_faff)
+                (f_aff.app (g_of ⁻¹ᵁ PSpace.chart (0 : Fin m))
+                  (g_of.app (PSpace.chart (0 : Fin m)) (PSpace.ratio (0 : Fin m) i))) =
+            ((Sp K').germOs ⊤ z trivial)
+              (f_aff.appTop (AffineSpace.coord (Sp K) ⟨i, hi⟩)) := by
+          have hgo_back : (𝔸(Idx; Sp K)).presheaf.map
+              (homOfLE (le_top : g_of ⁻¹ᵁ PSpace.chart (0 : Fin m) ≤ ⊤)).op
+              (g_of.appLE (PSpace.chart (0 : Fin m)) ⊤ hg_of_le (PSpace.ratio (0 : Fin m) i)) =
+              g_of.app (PSpace.chart (0 : Fin m)) (PSpace.ratio (0 : Fin m) i) := by
+            dsimp only [Scheme.Hom.appLE]
+            have hcomp :
+                g_of.app (PSpace.chart (0 : Fin m)) ≫
+                  ((𝔸(Idx; Sp K)).presheaf.map (homOfLE hg_of_le).op ≫
+                  (𝔸(Idx; Sp K)).presheaf.map
+                    (homOfLE (le_top : g_of ⁻¹ᵁ PSpace.chart (0 : Fin m) ≤ ⊤)).op) =
+                g_of.app (PSpace.chart (0 : Fin m)) := by
+              have hid : (homOfLE hg_of_le).op ≫
+                  (homOfLE (le_top : g_of ⁻¹ᵁ PSpace.chart (0 : Fin m) ≤ ⊤)).op = 𝟙 _ :=
+                congrArg Quiver.Hom.op (Subsingleton.elim _ (𝟙 (g_of ⁻¹ᵁ PSpace.chart (0 : Fin m))))
+              rw [← (𝔸(Idx; Sp K)).presheaf.map_comp, hid, (𝔸(Idx; Sp K)).presheaf.map_id,
+                Category.comp_id]
+            exact congrArg (fun φ => φ (PSpace.ratio (0 : Fin m) i)) hcomp
+          have hnat' :
+              (Sp K').presheaf.map
+                ((TopologicalSpace.Opens.map f_aff.base).map
+                  (homOfLE (le_top : g_of ⁻¹ᵁ PSpace.chart (0 : Fin m) ≤ ⊤))).op
+                (f_aff.app ⊤ (g_of.appLE (PSpace.chart (0 : Fin m)) ⊤ hg_of_le
+                  (PSpace.ratio (0 : Fin m) i))) =
+              f_aff.app (g_of ⁻¹ᵁ PSpace.chart (0 : Fin m))
+                (g_of.app (PSpace.chart (0 : Fin m)) (PSpace.ratio (0 : Fin m) i)) := by
+            have h := hnat_fa.symm
+            change (Sp K').presheaf.map
+                ((TopologicalSpace.Opens.map f_aff.base).map
+                  (homOfLE (le_top : g_of ⁻¹ᵁ PSpace.chart (0 : Fin m) ≤ ⊤))).op
+                (f_aff.app ⊤ (g_of.appLE (PSpace.chart (0 : Fin m)) ⊤ hg_of_le
+                  (PSpace.ratio (0 : Fin m) i))) =
+              f_aff.app (g_of ⁻¹ᵁ PSpace.chart (0 : Fin m))
+                ((𝔸(Idx; Sp K)).presheaf.map
+                  (homOfLE (le_top : g_of ⁻¹ᵁ PSpace.chart (0 : Fin m) ≤ ⊤)).op
+                  (g_of.appLE (PSpace.chart (0 : Fin m)) ⊤ hg_of_le (PSpace.ratio (0 : Fin m) i))) at h
+            rwa [hgo_back] at h
+          have hsub : (TopologicalSpace.Opens.map f_aff.base).map
+              (homOfLE (le_top : g_of ⁻¹ᵁ PSpace.chart (0 : Fin m) ≤ ⊤)) =
+              homOfLE (fun _ _ => trivial : f_aff ⁻¹ᵁ (g_of ⁻¹ᵁ PSpace.chart (0 : Fin m)) ≤ ⊤) :=
+            Subsingleton.elim _ _
+          rw [hsub, show g_of.appLE (PSpace.chart (0 : Fin m)) ⊤ hg_of_le
+              (PSpace.ratio (0 : Fin m) i) = AffineSpace.coord (Sp K) ⟨i, hi⟩ from h1'] at hnat'
+          rw [← hnat']
+          exact hgerm_res (U := f_aff ⁻¹ᵁ (g_of ⁻¹ᵁ PSpace.chart (0 : Fin m))) (V := ⊤)
+            (fun _ _ => trivial) hz_faff (f_aff.appTop (AffineSpace.coord (Sp K) ⟨i, hi⟩))
+        rw [hstep1, hstep2, hfa_coord]
+        exact hraw_eq (v i)
+      have hz0 : Sp.raw (v 0) z = 1 := by
+        rw [hv0]; exact congrArg (fun φ => φ z) (map_one Sp.raw)
+      rw [hgerm_eval, hz0, one_mul]
+    have hvf_coords : PSpace.HasCoords (PSpace.ofVec v hv).hom (fun i : Fin m => Sp.raw (v i)) :=
+      (PSpace.rep_ofVec v hv).hasCoords
+    apply prod.hom_ext
+    · rw [prod.lift_fst, hj_fst]
+    · rw [prod.lift_snd]
+      exact hvf_coords.unique hfA_coords
+  have hqp : IsQuasiProjective eK :=
+    { quasiCompact := inferInstance
+      embedding := ⟨Fin m, inferInstance, (PSpace.ofVec v hv).hom, by rw [h1]; exact hj_imm⟩ }
+  exact (isProjective_iff eK).mpr ⟨hqp, inferInstance⟩
+
+/-- Smoothness of `Sp.map (algebraMap K K')` for a finite field extension `K' / K` in
+characteristic zero. -/
+theorem smooth_spMap_of_finiteField (K K' : Type) [Field K] [CharZero K] [Field K'] [CharZero K']
+    [Algebra K K'] [FiniteDimensional K K'] : Smooth (Sp.map (algebraMap K K')) := by
+  have : Algebra.IsSeparable K K' := inferInstance
+  have hfe : Algebra.FormallyEtale K K' := Algebra.FormallyEtale.of_isSeparable K K'
+  have : Subsingleton Ω[K'⁄K] := hfe.subsingleton_kaehlerDifferential
+  have : Subsingleton (Algebra.H1Cotangent K K') := hfe.subsingleton_h1Cotangent
+  have hproj : Module.Projective K' Ω[K'⁄K] := Module.Projective.of_free
+  have halg_smooth : Algebra.Smooth K K' :=
+    { formallySmooth := ⟨hproj, inferInstance⟩
+      finitePresentation := Algebra.FinitePresentation.of_finiteType.mp inferInstance }
+  have hring_smooth : (algebraMap K K').Smooth := by
+    have hAlgEq : (algebraMap K K').toAlgebra = ‹Algebra K K'› :=
+      Algebra.algebra_ext _ _ (fun _ => rfl)
+    change @Algebra.Smooth K _ K' _ (algebraMap K K').toAlgebra
+    rw [hAlgEq]
+    exact halg_smooth
+  refine ⟨fun {U} _ {V} hV_aff e => ?_⟩
+  by_cases hV_bot : V = ⊥
+  · subst hV_bot
+    have : Subsingleton Γ(Sp K', ⊥) := by
+      by_contra hne
+      have h01 : (0 : Γ(Sp K', ⊥)) ≠ 1 := fun h => hne ⟨fun a b => by
+        have hz : ∀ x : Γ(Sp K', ⊥), x = 0 := fun x => by
+          calc x = x * 1 := (mul_one x).symm
+            _ = x * 0 := by rw [← h]
+            _ = 0 := mul_zero x
+        rw [hz a, hz b]⟩
+      have hbot_prime : Ideal.IsPrime (⊥ : Ideal Γ(Sp K', ⊥)) :=
+        ⟨fun htop => h01 ((Ideal.eq_top_iff_one (I := (⊥ : Ideal Γ(Sp K', ⊥)))).mp htop).symm,
+         fun hmul => (mul_eq_zero.mp hmul).elim (fun hx => Or.inl (Ideal.mem_bot.mpr hx))
+           (fun hy => Or.inr (Ideal.mem_bot.mpr hy))⟩
+      let p : Spec Γ(Sp K', ⊥) := ⟨⊥, hbot_prime⟩
+      exact False.elim (hV_aff.isoSpec.inv p).2
+    let φ : Γ(Sp K, U) →+* Γ(Sp K', ⊥) := (Sp.map (algebraMap K K')).appLE U ⊥ e |>.hom
+    let _ : Algebra Γ(Sp K, U) Γ(Sp K', ⊥) := φ.toAlgebra
+    have : Subsingleton Ω[Γ(Sp K', ⊥)⁄Γ(Sp K, U)] := ⟨fun a b => by
+      have h : ∀ x : Ω[Γ(Sp K', ⊥)⁄Γ(Sp K, U)], x = 0 := fun x => by
+        have h1 : (1 : Γ(Sp K', ⊥)) • x = (0 : Γ(Sp K', ⊥)) • x := by rw [Subsingleton.elim (1 : Γ(Sp K', ⊥)) 0]
+        rw [one_smul, zero_smul] at h1; exact h1
+      rw [h a, h b]⟩
+    have : Subsingleton (Algebra.H1Cotangent Γ(Sp K, U) Γ(Sp K', ⊥)) := ⟨fun a b => by
+      have h : ∀ x : Algebra.H1Cotangent Γ(Sp K, U) Γ(Sp K', ⊥), x = 0 := fun x => by
+        have h1 : (1 : Γ(Sp K', ⊥)) • x = (0 : Γ(Sp K', ⊥)) • x := by rw [Subsingleton.elim (1 : Γ(Sp K', ⊥)) 0]
+        rw [one_smul, zero_smul] at h1; exact h1
+      rw [h a, h b]⟩
+    have hproj0 : Module.Projective Γ(Sp K', ⊥) Ω[Γ(Sp K', ⊥)⁄Γ(Sp K, U)] :=
+      Module.Projective.of_lifting_property fun {M N _ _ _ _} g hfun _ => ⟨0, by
+        ext x
+        rw [LinearMap.comp_apply, LinearMap.zero_apply]
+        have hN : ∀ y : N, y = 0 := fun y => by
+          rw [← one_smul Γ(Sp K', ⊥) y, Subsingleton.elim (1 : Γ(Sp K', ⊥)) 0, zero_smul]
+        rw [hN (hfun x), map_zero]⟩
+    have hfp0 : Algebra.FinitePresentation Γ(Sp K, U) Γ(Sp K', ⊥) := by
+      refine ⟨⟨0, MvPolynomial.aeval (R := Γ(Sp K, U)) Fin.elim0,
+        fun y => ⟨0, Subsingleton.elim (α := Γ(Sp K', ⊥)) _ _⟩, {1}, ?_⟩⟩
+      rw [Finset.coe_singleton, Ideal.span_singleton_one]
+      symm
+      rw [eq_top_iff]
+      intro x _
+      rw [RingHom.mem_ker]
+      exact Subsingleton.elim (α := Γ(Sp K', ⊥)) _ _
+    exact ({ formallySmooth := ⟨hproj0, inferInstance⟩, finitePresentation := hfp0 } : Algebra.Smooth Γ(Sp K, U) Γ(Sp K', ⊥))
+  · have hV_ne : (V : Set (Sp K')).Nonempty := by
+      by_contra hemp
+      exact hV_bot (SetLike.coe_injective (Set.not_nonempty_iff_eq_empty.mp hemp))
+    obtain ⟨y, hy⟩ := hV_ne
+    have hU_ne : (U : Set (Sp K)).Nonempty := ⟨Sp.map (algebraMap K K') y, e hy⟩
+    obtain ⟨x, hx⟩ := hU_ne
+    have hU_top : U = ⊤ := by
+      ext z; exact ⟨fun _ => trivial, fun _ => Subsingleton.elim z x ▸ hx⟩
+    have hV_top : V = ⊤ := by
+      ext z; exact ⟨fun _ => trivial, fun _ => Subsingleton.elim z y ▸ hy⟩
+    subst hU_top; subst hV_top
+    let e1 : Γ(Sp K, ⊤) ≃+* K := (Scheme.ΓSpecIso (CommRingCat.of K)).commRingCatIsoToRingEquiv
+    let e2 : Γ(Sp K', ⊤) ≃+* K' := (Scheme.ΓSpecIso (CommRingCat.of K')).commRingCatIsoToRingEquiv
+    have h1 : e1.toRingHom.Smooth := RingHom.Smooth.of_bijective (f := e1.toRingHom) e1.bijective
+    have h2 : e2.symm.toRingHom.Smooth := RingHom.Smooth.of_bijective (f := e2.symm.toRingHom) e2.symm.bijective
+    have h12 : ((algebraMap K K').comp e1.toRingHom).Smooth :=
+      RingHom.Smooth.comp (f := e1.toRingHom) (g := algebraMap K K') h1 hring_smooth
+    have h3 : (e2.symm.toRingHom.comp ((algebraMap K K').comp e1.toRingHom)).Smooth :=
+      RingHom.Smooth.comp (f := (algebraMap K K').comp e1.toRingHom) (g := e2.symm.toRingHom) h12 h2
+    have hcomp : e2.symm.toRingHom.comp ((algebraMap K K').comp e1.toRingHom) =
+        (Sp.map (algebraMap K K')).appTop.hom := by
+      refine RingHom.ext fun z => ?_
+      have hnat : CommRingCat.ofHom (algebraMap K K') ≫ (Scheme.ΓSpecIso (CommRingCat.of K')).inv =
+          (Scheme.ΓSpecIso (CommRingCat.of K)).inv ≫ (Sp.map (algebraMap K K')).appTop :=
+        Scheme.ΓSpecIso_inv_naturality (CommRingCat.ofHom (algebraMap K K'))
+      have hez : (Scheme.ΓSpecIso (CommRingCat.of K)).inv (e1 z) = z :=
+        congrArg (fun φ => φ.hom z) (Scheme.ΓSpecIso (CommRingCat.of K)).hom_inv_id
+      have happ := congrArg (fun φ : CommRingCat.of K ⟶ Γ(Sp K', ⊤) => φ.hom (e1 z)) hnat
+      change e2.symm (algebraMap K K' (e1 z)) = (Sp.map (algebraMap K K')).appTop z
+      change (Scheme.ΓSpecIso (CommRingCat.of K')).inv (algebraMap K K' (e1 z)) =
+        (Sp.map (algebraMap K K')).appTop ((Scheme.ΓSpecIso (CommRingCat.of K)).inv (e1 z)) at happ
+      rwa [hez] at happ
+    change ((Sp.map (algebraMap K K')).appLE ⊤ ⊤ e).hom.Smooth
+    rw [Scheme.Hom.appLE_top, ← hcomp]
+    exact h3
+
 /-- A dominant endomorphism `f : X ⟶ X` of a normal integral quasi-projective surface
 `π : X ⟶ Sp K` extended to a dominant rational self-map `R` on a smooth projective integral
 resolution `ν : S ⟶ Xbar` of a normal projective compactification `j : X ⟶ Xbar`
 (`j ≫ ρXbar = π`, `ν ≫ ρXbar = ρS`, `Birat ν`, `ν` an isomorphism over `SmoothLocusPoints ρXbar`),
-with `R.dom` containing all height-1 points of `S` (as holds for the maximal domain of any
-rational map on a smooth projective surface), recording the dense open `U₀ ⊆ X` on which
+possibly after passing to a finite field extension `eK : Sp K' ⟶ Sp K` on which `X` carries a
+compatible `K'`-structure `π' : X ⟶ Sp K'` (`π' ≫ eK = π`, `f ≫ π' = π'`, with `j` matching
+`ρS'` over `π'` on a dense open `U_j ⊆ X`) and
+`ρS' : S ⟶ Sp K'` is smooth, projective, and geometrically integral (`ρS' ≫ eK = ρS`), with
+`R.dom` containing all height-1 points of `S`, recording the dense open `U₀ ⊆ X` on which
 `u₀ ≫ R.dom.ι ≫ ν = g₀ ≫ j` and `u₀ ≫ R.fDom ≫ ν = g₀ ≫ f ≫ j` hold as morphisms
 `U₀.toScheme ⟶ Xbar`, together with morphism-level graph compatibility `p_W ≫ R.fDom = wι ≫ R.q`. -/
 structure RationalCompactificationExtension
     {K : Type} [Field K] [CharZero K] {X : Scheme.{0}} [AlgebraicGeometry.IsIntegral X]
     (π : X ⟶ Sp K) (f : X ⟶ X) where
+  K' : Type
+  [fieldK' : Field K']
+  [charZeroK' : CharZero K']
+  eK : Sp K' ⟶ Sp K
+  [finite_eK : IsFinite eK]
+  π' : X ⟶ Sp K'
+  hπ' : π' ≫ eK = π
+  hf_π' : f ≫ π' = π'
   Xbar : Scheme.{0}
   [integralXbar : AlgebraicGeometry.IsIntegral Xbar]
   ρXbar : Xbar ⟶ Sp K
@@ -1825,13 +2409,20 @@ structure RationalCompactificationExtension
   ρS : S ⟶ Sp K
   [projectiveS : IsProjective ρS]
   [smoothS : Smooth ρS]
-  [geomIntegralS : GeometricallyIntegral ρS]
+  ρS' : S ⟶ Sp K'
+  [projectiveS' : IsProjective ρS']
+  [smoothS' : Smooth ρS']
+  [geomIntegralS' : GeometricallyIntegral ρS']
+  hρS' : ρS' ≫ eK = ρS
+  open_over_S' : ∃ (U_j : X.Opens) (g_j : U_j.toScheme ⟶ S),
+    (U_j : Set X).Nonempty ∧ IsOpenImmersion g_j ∧
+    g_j ≫ ν = U_j.ι ≫ j ∧ g_j ≫ ρS' = U_j.ι ≫ π'
   dimS : topologicalKrullDim S = 2
   ν : S ⟶ Xbar
   birat_ν : Birat ν
   hν : ν ≫ ρXbar = ρS
   ν_iso_smooth : ∀ y : Xbar, y ∈ SmoothLocusPoints ρXbar → y ∈ isoLocus ν
-  R : DML.RationalSurface.DominantRationalSurfaceMap ρS
+  R : DML.RationalSurface.DominantRationalSurfaceMap ρS'
   dom_contains_height_one : ∀ s : S, Order.height s = 1 → s ∈ R.dom
   U₀ : X.Opens
   nonempty_U₀ : (U₀ : Set X).Nonempty
@@ -1846,13 +2437,18 @@ structure RationalCompactificationExtension
     (p_W : W ⟶ R.dom.toScheme),
     p_W ≫ R.dom.ι = wι ≫ R.p → p_W ≫ R.fDom = wι ≫ R.q
 
-attribute [instance] RationalCompactificationExtension.integralXbar
+attribute [instance] RationalCompactificationExtension.fieldK'
+  RationalCompactificationExtension.charZeroK'
+  RationalCompactificationExtension.finite_eK
+  RationalCompactificationExtension.integralXbar
   RationalCompactificationExtension.projectiveXbar
   RationalCompactificationExtension.openImm_j
   RationalCompactificationExtension.integralS
   RationalCompactificationExtension.projectiveS
   RationalCompactificationExtension.smoothS
-  RationalCompactificationExtension.geomIntegralS
+  RationalCompactificationExtension.projectiveS'
+  RationalCompactificationExtension.smoothS'
+  RationalCompactificationExtension.geomIntegralS'
   RationalCompactificationExtension.openImm_g₀
   RationalCompactificationExtension.openImm_u₀
 
@@ -1913,7 +2509,8 @@ private theorem RationalCompactificationExtension.compat
     dsimp only [f₁, f₂]
     calc D'.ι ≫ E.R.fDom ≫ E.ν ≫ E.ρXbar
         = D'.ι ≫ E.R.fDom ≫ E.ρS := by rw [E.hν]
-      _ = (D'.ι ≫ E.R.dom.ι) ≫ E.ρS := by rw [E.R.fDom_over, Category.assoc]
+      _ = D'.ι ≫ (E.R.fDom ≫ E.ρS') ≫ E.eK := by rw [← E.hρS']; rfl
+      _ = (D'.ι ≫ E.R.dom.ι) ≫ E.ρS := by rw [E.R.fDom_over, Category.assoc, E.hρS']; rfl
       _ = (d_US ≫ (E.ν ⁻¹ᵁ V).ι) ≫ E.ρS := by rw [← hd_US_fac]
       _ = d_US ≫ ((E.ν ⁻¹ᵁ V).ι ≫ E.ρS) := by rw [Category.assoc]
       _ = d_US ≫ e_V.hom ≫ V.ι ≫ E.ρXbar := by rw [h1]
@@ -2109,22 +2706,22 @@ theorem one_lt_coverDegree_of_extension
           RingHom.comp_apply, RingHom.comp_apply, RingHom.comp_apply, ha'] at h2
         exact h1.symm.trans h2
       exact hi_bij.1 (hW_bij.1 hW_eq)
-    let _ := E.ρS.spFn.toAlgebra; let _ := E.R.π'.spFn.toAlgebra; let _ := E.R.q.mapFn.toAlgebra
+    let _ := E.ρS'.spFn.toAlgebra; let _ := E.R.π'.spFn.toAlgebra; let _ := E.R.q.mapFn.toAlgebra
     have hfin : Module.Finite E.S.Fn E.R.X'.Fn := by
-      have htS : Algebra.trdeg K E.S.Fn = 2 := DML.RapidDML.scheme_trdeg E.ρS E.dimS
-      have htX' : Algebra.trdeg K E.R.X'.Fn = 2 := DML.RapidDML.scheme_trdeg E.R.π' E.R.dim'
-      have : IsScalarTower K E.S.Fn E.R.X'.Fn := IsScalarTower.of_algebraMap_eq fun z => by
-        change E.R.π'.spFn z = E.R.q.mapFn (E.ρS.spFn z); rw [← E.R.q.spFn_comp, E.R.q_over]
-      have hadd := trdeg_add_eq K E.S.Fn (A := E.R.X'.Fn); rw [htS, htX'] at hadd
+      have htS : Algebra.trdeg E.K' E.S.Fn = 2 := DML.RapidDML.scheme_trdeg E.ρS' E.dimS
+      have htX' : Algebra.trdeg E.K' E.R.X'.Fn = 2 := DML.RapidDML.scheme_trdeg E.R.π' E.R.dim'
+      have : IsScalarTower E.K' E.S.Fn E.R.X'.Fn := IsScalarTower.of_algebraMap_eq fun z => by
+        change E.R.π'.spFn z = E.R.q.mapFn (E.ρS'.spFn z); rw [← E.R.q.spFn_comp, E.R.q_over]
+      have hadd := trdeg_add_eq E.K' E.S.Fn (A := E.R.X'.Fn); rw [htS, htX'] at hadd
       have htr0 : Algebra.trdeg E.S.Fn E.R.X'.Fn = 0 := by
         obtain ⟨n, hn⟩ := Cardinal.lt_aleph0.mp (lt_of_le_of_lt (le_add_self.trans_eq hadd) (by simp))
         rw [hn, show (2 : Cardinal) = ((2 : ℕ) : Cardinal) from rfl, ← Nat.cast_add] at hadd
         have hn0 : n = 0 := by norm_cast at hadd; omega
         rw [hn, hn0, Nat.cast_zero]
       have halg : Algebra.IsAlgebraic E.S.Fn E.R.X'.Fn := trdeg_eq_zero_iff.mp htr0
-      have _ : Algebra.EssFiniteType K E.R.X'.Fn := E.R.π'.essFiniteType_spFn
+      have _ : Algebra.EssFiniteType E.K' E.R.X'.Fn := E.R.π'.essFiniteType_spFn
       obtain ⟨σ₀, hσ₀⟩ := (Algebra.essFiniteType_iff (R := E.S.Fn) (S := E.R.X'.Fn)).mp
-        (Algebra.EssFiniteType.of_comp K E.S.Fn E.R.X'.Fn)
+        (Algebra.EssFiniteType.of_comp E.K' E.S.Fn E.R.X'.Fn)
       let F : IntermediateField E.S.Fn E.R.X'.Fn :=
         IntermediateField.adjoin E.S.Fn (σ₀ : Set E.R.X'.Fn)
       have hF_top : F = ⊤ := by
@@ -2328,7 +2925,10 @@ theorem fieldDML_of_rationalExtension
     have hpre : ({b} : Set X) = (⇑E.j) ⁻¹' ({E.j b} : Set E.Xbar) := by
       ext z; simp [E.j.isEmbedding.injective.eq_iff]
     rw [hpre]; exact hcl_Xbar.preimage E.j.continuous
-  -- Step 2: Build the open immersions `g₁ : (j ⁻¹ᵁ isoLocus ν) ⟶ S` and `i₀ : U_open ⟶ S`.
+  -- Step 2: Build the open immersions `g₁ : (j ⁻¹ᵁ isoLocus ν) ⟶ S` and `i₀ : U_open ⟶ S`,
+  -- extending `i₀ ≫ E.ρS' = iX ≫ E.π'` from the dense open `iX ⁻¹ᵁ U_j` to all of `U_open`.
+  obtain ⟨U_j, g_j, hU_j_ne, hg_j_open, (hg_j_comp_ν : g_j ≫ E.ν = U_j.ι ≫ E.j), hg_j_over'⟩ := E.open_over_S'
+  have : IsOpenImmersion g_j := hg_j_open
   let U₁ : X.Opens := E.j ⁻¹ᵁ V_iso
   have : Nonempty U₁.toScheme := ⟨⟨genericPoint X, by
     change E.j (genericPoint X) ∈ isoLocus E.ν
@@ -2391,6 +2991,61 @@ theorem fieldDML_of_rationalExtension
   have : Nonempty U_open.toScheme := hU_open_nonempty.to_subtype
   have : AlgebraicGeometry.IsIntegral U_open.toScheme := isIntegral_of_isOpenImmersion U_open.ι
   have : IsDominant i₀ := isDominant_of_isOpenImmersion i₀
+  have hi₀_over' : i₀ ≫ E.ρS' = iX ≫ E.π' := by
+    have hover_K : (i₀ ≫ E.ρS') ≫ E.eK = (iX ≫ E.π') ≫ E.eK := by
+      dsimp only [iX]
+      rw [Category.assoc, E.hρS', hi₀_over]; simp only [Category.assoc, E.hπ']; rfl
+    have : IsDominant iX := isDominant_of_isOpenImmersion iX
+    have hgen_Uj : genericPoint X ∈ U_j :=
+      (genericPoint_specializes hU_j_ne.choose).mem_open U_j.isOpen hU_j_ne.choose_spec
+    let W_j : U_open.toScheme.Opens := iX ⁻¹ᵁ U_j
+    have hgen_Wj : genericPoint U_open.toScheme ∈ W_j := by
+      change iX (genericPoint U_open.toScheme) ∈ U_j
+      rw [iX.genericPoint_map]; exact hgen_Uj
+    have : Nonempty W_j.toScheme := ⟨⟨genericPoint U_open.toScheme, hgen_Wj⟩⟩
+    have : AlgebraicGeometry.IsIntegral W_j.toScheme := isIntegral_of_isOpenImmersion W_j.ι
+    have : IsDominant W_j.ι := isDominant_of_isOpenImmersion W_j.ι
+    let w_Uj : W_j.toScheme ⟶ U_j.toScheme :=
+      IsOpenImmersion.lift U_j.ι (W_j.ι ≫ iX) (by rintro _ ⟨w, rfl⟩; exact ⟨⟨(W_j.ι ≫ iX) w, w.2⟩, rfl⟩)
+    have hw_Uj_fac : w_Uj ≫ U_j.ι = W_j.ι ≫ iX := IsOpenImmersion.lift_fac U_j.ι (W_j.ι ≫ iX) _
+    have h_on_Wj : W_j.ι ≫ (i₀ ≫ E.ρS') = W_j.ι ≫ (iX ≫ E.π') := by
+      have h_eq_ν : W_j.ι ≫ i₀ = w_Uj ≫ g_j := by
+        have h2 : (W_j.ι ≫ i₀) ≫ E.ν = (w_Uj ≫ g_j) ≫ E.ν := by
+          calc (W_j.ι ≫ i₀) ≫ E.ν
+              = (W_j.ι ≫ iX) ≫ E.j := by simp only [Category.assoc, hi₀_comp_ν]
+            _ = (w_Uj ≫ U_j.ι) ≫ E.j := by rw [hw_Uj_fac]
+            _ = (w_Uj ≫ g_j) ≫ E.ν := by simp only [Category.assoc, hg_j_comp_ν]
+        have hmem1 : ∀ w : W_j.toScheme, (W_j.ι ≫ i₀) w ∈ U_iso := fun w => by
+          change E.ν (i₀ (W_j.ι w)) ∈ V_iso
+          have ha : E.ν ((W_j.ι ≫ i₀) w) = E.j ((W_j.ι ≫ iX) w) := by
+            have := Scheme.Hom.comp_apply (W_j.ι ≫ i₀) E.ν w
+            rw [Category.assoc, hi₀_comp_ν] at this
+            exact this.symm
+          change E.ν ((W_j.ι ≫ i₀) w) ∈ V_iso
+          rw [ha]; exact (W_j.ι w).1.2
+        have hmem2 : ∀ w : W_j.toScheme, (w_Uj ≫ g_j) w ∈ U_iso := fun w => by
+          change E.ν (g_j (w_Uj w)) ∈ V_iso
+          have ha : E.ν ((w_Uj ≫ g_j) w) = E.j ((W_j.ι ≫ iX) w) := by
+            calc E.ν ((w_Uj ≫ g_j) w) = ((w_Uj ≫ g_j) ≫ E.ν) w := (Scheme.Hom.comp_apply _ _ _).symm
+              _ = (w_Uj ≫ (g_j ≫ E.ν)) w := by rw [Category.assoc]
+              _ = ((W_j.ι ≫ iX) ≫ E.j) w := by rw [hg_j_comp_ν, ← Category.assoc, hw_Uj_fac]
+              _ = E.j ((W_j.ι ≫ iX) w) := Scheme.Hom.comp_apply _ _ _
+          change E.ν ((w_Uj ≫ g_j) w) ∈ V_iso
+          rw [ha]; exact (W_j.ι w).1.2
+        let a_iso : W_j.toScheme ⟶ U_iso.toScheme :=
+          IsOpenImmersion.lift U_iso.ι (W_j.ι ≫ i₀) (by rintro _ ⟨w, rfl⟩; exact ⟨⟨(W_j.ι ≫ i₀) w, hmem1 w⟩, rfl⟩)
+        let b_iso : W_j.toScheme ⟶ U_iso.toScheme :=
+          IsOpenImmersion.lift U_iso.ι (w_Uj ≫ g_j) (by rintro _ ⟨w, rfl⟩; exact ⟨⟨(w_Uj ≫ g_j) w, hmem2 w⟩, rfl⟩)
+        have ha_fac : a_iso ≫ U_iso.ι = W_j.ι ≫ i₀ := IsOpenImmersion.lift_fac U_iso.ι _ _
+        have hb_fac : b_iso ≫ U_iso.ι = w_Uj ≫ g_j := IsOpenImmersion.lift_fac U_iso.ι _ _
+        have hab_iso : a_iso ≫ (U_iso.ι ≫ E.ν) = b_iso ≫ (U_iso.ι ≫ E.ν) := by
+          rw [← Category.assoc, ← Category.assoc, ha_fac, hb_fac]; exact h2
+        have hιν : IsOpenImmersion (U_iso.ι ≫ E.ν) := by
+          rw [← morphismRestrict_ι E.ν V_iso]; infer_instance
+        have hab : a_iso = b_iso := (cancel_mono (U_iso.ι ≫ E.ν)).mp hab_iso
+        rw [← ha_fac, ← hb_fac, hab]
+      rw [← Category.assoc, h_eq_ν, Category.assoc, hg_j_over', ← Category.assoc, hw_Uj_fac, Category.assoc]
+    exact ext_of_isDominant_of_isSeparated E.eK hover_K W_j.ι h_on_Wj
   -- Step 3: Transfer `FieldDML π f hf` via the finite bad set `B`.
   intro L _ P z Y hY
   let zL : Sp L := Classical.ofNonempty
@@ -2546,7 +3201,11 @@ theorem fieldDML_of_rationalExtension
             = j₀_dom ≫ (E.R.fDom ≫ E.ρS) := by
                 rw [Category.assoc, Category.assoc, E.hν]
           _ = (j₀_dom ≫ E.R.dom.ι) ≫ E.ρS := by
-                rw [E.R.fDom_over, Category.assoc]
+                calc j₀_dom ≫ (E.R.fDom ≫ E.ρS)
+                    = j₀_dom ≫ ((E.R.fDom ≫ E.ρS') ≫ E.eK) := by rw [← E.hρS']; rfl
+                  _ = (j₀_dom ≫ E.R.dom.ι) ≫ E.ρS := by
+                        rw [E.R.fDom_over, Category.assoc, E.hρS']
+                        simp only [Category.assoc]
           _ = iX ≫ π := by rw [hj₀_dom_fac, hi₀_over]
           _ = (iX ≫ f) ≫ (E.j ≫ E.ρXbar) := by
                 rw [E.hj, Category.assoc iX f, hf]
@@ -2639,73 +3298,123 @@ theorem fieldDML_of_rationalExtension
             rw [← morphismRestrict_ι E.ν V_iso]; infer_instance
           exact (cancel_mono (U_iso.ι ≫ E.ν)).mp hab_iso
         rw [← ha_fac, ← hb_fac, hab]
-    have hiX_over : (U_open.ι ≫ U₁.ι) ≫ π = iX ≫ π := rfl
-    have hsq1 := isPullback_baseChange_lift (iX ≫ π) π iX rfl e
-    let j_X : (pullback (iX ≫ π) e : Scheme.{0}) ⟶ (pullback π e : Scheme.{0}) :=
-      pullback.lift (pullback.fst (iX ≫ π) e ≫ iX) (pullback.snd (iX ≫ π) e)
-        (by rw [Category.assoc (pullback.fst (iX ≫ π) e) iX π, hiX_over, pullback.condition])
-    have hj_X_open : IsOpenImmersion j_X :=
-      MorphismProperty.of_isPullback hsq1 inferInstance
-    have hsq2 := isPullback_baseChange_lift (iX ≫ π) E.ρS i₀ hi₀_over e
-    let j₀ : (pullback (iX ≫ π) e : Scheme.{0}) ⟶ (pullback E.ρS e : Scheme.{0}) :=
-      pullback.lift (pullback.fst (iX ≫ π) e ≫ i₀) (pullback.snd (iX ≫ π) e)
-        (by rw [Category.assoc (pullback.fst (iX ≫ π) e) i₀ E.ρS,
-          show (U_open.ι ≫ g₁) ≫ E.ρS = iX ≫ π from hi₀_over, pullback.condition])
-    have hj₀_open : IsOpenImmersion j₀ :=
-      MorphismProperty.of_isPullback hsq2 inferInstance
-    let YS : Set (pullback E.ρS e : Scheme.{0}) := closure ((⇑j₀) '' ((⇑j_X) ⁻¹' Y))
-    have hYS_cl : IsClosed YS := isClosed_closure
-    have hYS_pre : (⇑j₀) ⁻¹' YS = (⇑j_X) ⁻¹' Y := by
-      have h1 := j₀.isOpenEmbedding.isEmbedding.isInducing.closure_eq_preimage_closure_image
-        (s := (⇑j_X) ⁻¹' Y)
-      have hcl_X : IsClosed ((⇑j_X) ⁻¹' Y) := hY.preimage j_X.continuous
-      rw [hcl_X.closure_eq] at h1
+    -- Descend from `e : Sp L ⟶ Sp K` to `e' := P ≫ E.π' : Sp L ⟶ Sp E.K'`.
+    let e' : Sp L ⟶ Sp E.K' := P ≫ E.π'
+    have he'_eK : e' ≫ E.eK = e := by
+      dsimp only [e', e]; rw [Category.assoc, E.hπ']
+    have hPX' : ∀ k : ℕ, (P ≫ morphismIterate f (N + k)) ≫ E.π' = e' := fun k => by
+      dsimp only [e']
+      rw [Category.assoc, iterate_over f E.π' E.hf_π' (N + k)]
+    have hPS' : ∀ k : ℕ, P_S k ≫ E.ρS' = e' := fun k => by
+      dsimp only [P_S, e']
+      rw [Category.assoc, hi₀_over', ← Category.assoc, hPlift_fac k,
+        Category.assoc, iterate_over f E.π' E.hf_π' (N + k)]
+    -- Pullback open immersions over `e'` via `W_pb = pullback i₀ (pullback.fst E.ρS' e')`.
+    -- Pullback open immersions over `e'` via `W_pb = pullback iX (pullback.fst E.π' e')`.
+    let W_pb : Scheme.{0} := pullback iX (pullback.fst E.π' e')
+    let p₁ : W_pb ⟶ U_open.toScheme := pullback.fst iX (pullback.fst E.π' e')
+    let p₂ : W_pb ⟶ (pullback E.π' e' : Scheme.{0}) := pullback.snd iX (pullback.fst E.π' e')
+    have hsq_p₂ : IsPullback p₁ p₂ iX (pullback.fst E.π' e') := .of_hasPullback ..
+    let j_S : W_pb ⟶ (pullback E.ρS' e' : Scheme.{0}) :=
+      pullback.lift (p₁ ≫ i₀) (p₂ ≫ pullback.snd E.π' e') (by
+        calc (p₁ ≫ i₀) ≫ E.ρS'
+            = p₁ ≫ (i₀ ≫ E.ρS') := Category.assoc _ _ _
+          _ = p₁ ≫ (iX ≫ E.π') := by rw [hi₀_over']
+          _ = (p₁ ≫ iX) ≫ E.π' := (Category.assoc _ _ _).symm
+          _ = (p₂ ≫ pullback.fst E.π' e') ≫ E.π' := by rw [pullback.condition]
+          _ = (p₂ ≫ pullback.snd E.π' e') ≫ e' := by rw [Category.assoc, pullback.condition, Category.assoc])
+    have hj_S_fst : j_S ≫ pullback.fst E.ρS' e' = p₁ ≫ i₀ := pullback.lift_fst _ _ _
+    have hj_S_snd : j_S ≫ pullback.snd E.ρS' e' = p₂ ≫ pullback.snd E.π' e' := pullback.lift_snd _ _ _
+    have hp₂_fst : p₂ ≫ pullback.fst E.π' e' = p₁ ≫ iX := pullback.condition.symm
+    have hp₂_snd : p₂ ≫ pullback.snd E.π' e' = j_S ≫ pullback.snd E.ρS' e' := hj_S_snd.symm
+    have hsq_S : IsPullback p₁ j_S i₀ (pullback.fst E.ρS' e') := by
+      have hinner : ∀ s : PullbackCone i₀ (pullback.fst E.ρS' e'),
+          (s.fst ≫ iX) ≫ E.π' = (s.snd ≫ pullback.snd E.ρS' e') ≫ e' := fun s => by
+        calc (s.fst ≫ iX) ≫ E.π'
+            = s.fst ≫ (iX ≫ E.π') := Category.assoc _ _ _
+          _ = s.fst ≫ (i₀ ≫ E.ρS') := by rw [hi₀_over']
+          _ = (s.fst ≫ i₀) ≫ E.ρS' := (Category.assoc _ _ _).symm
+          _ = (s.snd ≫ pullback.fst E.ρS' e') ≫ E.ρS' := by rw [s.condition]
+          _ = (s.snd ≫ pullback.snd E.ρS' e') ≫ e' := by
+              rw [Category.assoc, pullback.condition, Category.assoc]
+      refine IsPullback.mk (toCommSq := ⟨hj_S_fst.symm⟩) (isLimit' := ⟨PullbackCone.IsLimit.mk _
+        (fun s => pullback.lift s.fst
+          (pullback.lift (s.fst ≫ iX) (s.snd ≫ pullback.snd E.ρS' e') (hinner s))
+          (pullback.lift_fst _ _ _).symm)
+        (fun s => pullback.lift_fst _ _ _)
+        (fun s => by
+          apply pullback.hom_ext
+          · rw [Category.assoc, hj_S_fst, ← Category.assoc, pullback.lift_fst, s.condition]
+          · rw [Category.assoc, hj_S_snd, ← Category.assoc, pullback.lift_snd, pullback.lift_snd])
+        (fun s m hm1 hm2 => by
+          have hm_p₂ : m ≫ p₂ = pullback.lift (s.fst ≫ iX) (s.snd ≫ pullback.snd E.ρS' e') (hinner s) := by
+            apply pullback.hom_ext
+            · rw [Category.assoc, hp₂_fst, ← Category.assoc, hm1, pullback.lift_fst]
+            · rw [Category.assoc, hp₂_snd, ← Category.assoc, hm2, pullback.lift_snd]
+          apply pullback.hom_ext
+          · rw [hm1, pullback.lift_fst]
+          · rw [hm_p₂, pullback.lift_snd])⟩)
+    have hj_S_open : IsOpenImmersion j_S := MorphismProperty.of_isPullback hsq_S inferInstance
+    let u_Y : (pullback E.π' e' : Scheme.{0}) ⟶ (pullback π e : Scheme.{0}) :=
+      pullback.lift (pullback.fst E.π' e') (pullback.snd E.π' e')
+        (calc pullback.fst E.π' e' ≫ π
+            = (pullback.fst E.π' e' ≫ E.π') ≫ E.eK := by rw [Category.assoc, E.hπ']
+          _ = (pullback.snd E.π' e' ≫ e') ≫ E.eK := by rw [pullback.condition]
+          _ = pullback.snd E.π' e' ≫ e := by rw [Category.assoc, he'_eK])
+    let YS' : Set (pullback E.ρS' e' : Scheme.{0}) := closure ((⇑j_S) '' ((⇑(p₂ ≫ u_Y)) ⁻¹' Y))
+    have hYS'_cl : IsClosed YS' := isClosed_closure
+    have hYS'_pre : (⇑j_S) ⁻¹' YS' = (⇑(p₂ ≫ u_Y)) ⁻¹' Y := by
+      have h1 := j_S.isOpenEmbedding.isEmbedding.isInducing.closure_eq_preimage_closure_image
+        (s := (⇑(p₂ ≫ u_Y)) ⁻¹' Y)
+      have hcl_Y : IsClosed ((⇑(p₂ ≫ u_Y)) ⁻¹' Y) := hY.preimage (p₂ ≫ u_Y).continuous
+      rw [hcl_Y.closure_eq] at h1
       exact h1.symm
-    obtain ⟨p, hp, hper⟩ := hR L e P_S hPS horb YS hYS_cl
-    have hj0_fst : j₀ ≫ pullback.fst E.ρS e = pullback.fst (iX ≫ π) e ≫ i₀ := by
-      dsimp only [j₀]; rw [pullback.lift_fst]
-    have hj0_snd : j₀ ≫ pullback.snd E.ρS e = pullback.snd (iX ≫ π) e := by
-      dsimp only [j₀]; rw [pullback.lift_snd]
-    have hjX_fst : j_X ≫ pullback.fst π e = pullback.fst (iX ≫ π) e ≫ iX := by
-      dsimp only [j_X]; rw [pullback.lift_fst]
-    have hjX_snd : j_X ≫ pullback.snd π e = pullback.snd (iX ≫ π) e := by
-      dsimp only [j_X]; rw [pullback.lift_snd]
-    let P_X : ℕ → (Sp L ⟶ pullback (iX ≫ π) e) := fun k =>
-      pullback.lift (P_lift k) (𝟙 (Sp L)) (by
-        rw [Category.id_comp, ← Category.assoc, hPlift_fac k, Category.assoc,
-          iterate_over f π hf (N + k)])
-    have hPX_jX : ∀ k : ℕ, P_X k ≫ j_X = Extension.iteratePoint π f hf P (N + k) := fun k => by
+    obtain ⟨p, hp, hper⟩ := hR L e' P_S hPS' horb YS' hYS'_cl
+    let w_pb : ℕ → (Sp L ⟶ W_pb) := fun k =>
+      pullback.lift (P_lift k)
+        (DML.RationalSurface.stepPoint E.π' e' (P ≫ morphismIterate f (N + k)) (hPX' k))
+        (by rw [hPlift_fac k, DML.RationalSurface.stepPoint, pullback.lift_fst])
+    have hw_jS : ∀ k : ℕ,
+        w_pb k ≫ j_S = DML.RationalSurface.stepPoint E.ρS' e' (P_S k) (hPS' k) := fun k => by
       apply pullback.hom_ext
-      · rw [Category.assoc, hjX_fst, ← Category.assoc]
-        dsimp only [P_X]
-        rw [pullback.lift_fst, hPlift_fac k]
-        exact (pullback.lift_fst _ _ _).symm
-      · rw [Category.assoc, hjX_snd]
-        dsimp only [P_X]
-        rw [pullback.lift_snd]
-        exact (pullback.lift_snd _ _ _).symm
-    have hPX_j0 : ∀ k : ℕ, P_X k ≫ j₀ = DML.RationalSurface.stepPoint E.ρS e (P_S k) (hPS k) := fun k => by
-      apply pullback.hom_ext
-      · rw [Category.assoc, hj0_fst, ← Category.assoc]
-        dsimp only [P_X]
-        rw [pullback.lift_fst, DML.RationalSurface.stepPoint, pullback.lift_fst]
-      · rw [Category.assoc, hj0_snd]
-        dsimp only [P_X]
-        rw [pullback.lift_snd, DML.RationalSurface.stepPoint, pullback.lift_snd]
+      · rw [Category.assoc, hj_S_fst, ← Category.assoc, pullback.lift_fst]
+        dsimp only [P_S, DML.RationalSurface.stepPoint]
+        rw [pullback.lift_fst]
+      · rw [Category.assoc, hj_S_snd, ← Category.assoc, pullback.lift_snd]
+        dsimp only [DML.RationalSurface.stepPoint]
+        rw [pullback.lift_snd, pullback.lift_snd]
+    have hw_p₂ : ∀ k : ℕ,
+        w_pb k ≫ p₂ = DML.RationalSurface.stepPoint E.π' e' (P ≫ morphismIterate f (N + k)) (hPX' k) :=
+      fun k => pullback.lift_snd _ _ _
     have hiff : ∀ k : ℕ,
-        (DML.RationalSurface.stepPoint E.ρS e (P_S k) (hPS k) zL ∈ YS ↔
+        (DML.RationalSurface.stepPoint E.ρS' e' (P_S k) (hPS' k) zL ∈ YS' ↔
           Extension.iteratePoint π f hf P (N + k) z ∈ Y) := fun k => by
-      rw [← hPX_j0 k, ← hPX_jX k, Scheme.Hom.comp_apply, Scheme.Hom.comp_apply,
-        Subsingleton.elim z zL, ← Set.mem_preimage, hYS_pre, Set.mem_preimage]
-    have hper_shift : DML.PeriodicTail (fun k => Extension.iteratePoint π f hf P (k + N) z ∈ Y) := by
+      have hpt_S : DML.RationalSurface.stepPoint E.ρS' e' (P_S k) (hPS' k) zL =
+          j_S (w_pb k zL) := by
+        rw [← Scheme.Hom.comp_apply, hw_jS k]
+      have hpt_p₂ : w_pb k zL ∈ (⇑p₂) ⁻¹' ((⇑u_Y) ⁻¹' Y) ↔
+          DML.RationalSurface.stepPoint E.π' e' (P ≫ morphismIterate f (N + k)) (hPX' k) zL ∈
+            (⇑u_Y) ⁻¹' Y := by
+        simp only [Set.mem_preimage, ← Scheme.Hom.comp_apply, hw_p₂ k]
+      have hpt_Y : DML.RationalSurface.stepPoint E.π' e' (P ≫ morphismIterate f (N + k)) (hPX' k) zL ∈
+          (⇑u_Y) ⁻¹' Y ↔ Extension.iteratePoint π f hf P (N + k) z ∈ Y := by
+        rw [Set.mem_preimage, ← Scheme.Hom.comp_apply]
+        have hstep_uY :
+            DML.RationalSurface.stepPoint E.π' e' (P ≫ morphismIterate f (N + k)) (hPX' k) ≫ u_Y =
+              Extension.iteratePoint π f hf P (N + k) := by
+          apply pullback.hom_ext
+          · dsimp only [DML.RationalSurface.stepPoint, u_Y, Extension.iteratePoint]
+            rw [Category.assoc, pullback.lift_fst, pullback.lift_fst, pullback.lift_fst]
+          · dsimp only [DML.RationalSurface.stepPoint, u_Y, Extension.iteratePoint]
+            rw [Category.assoc, pullback.lift_snd, pullback.lift_snd, pullback.lift_snd]
+        rw [hstep_uY, Subsingleton.elim zL z]
+      rw [hpt_S, ← Set.mem_preimage (f := j_S), hYS'_pre, Set.mem_preimage]
+      exact hpt_p₂.trans hpt_Y
+    have hper_shift : DML.PeriodicTail (fun k => Extension.iteratePoint π f hf P (N + k) z ∈ Y) := by
       refine ⟨p, hp, ?_⟩
       filter_upwards [hper] with k hk
-      have hiff' : ∀ j : ℕ,
-          (DML.RationalSurface.stepPoint E.ρS e (P_S j) (hPS j) zL ∈ YS ↔
-            Extension.iteratePoint π f hf P (j + N) z ∈ Y) := fun j => by
-        simpa [Nat.add_comm] using hiff j
-      exact (hiff' (k + p)).symm.trans (hk.trans (hiff' k))
-    exact DML.PeriodicTail.of_shift N hper_shift
+      exact (hiff (k + p)).symm.trans (hk.trans (hiff k))
+    exact DML.PeriodicTail.of_shift N (by simpa only [Nat.add_comm N] using hper_shift)
   · -- Case 2: Hits `B` infinitely often. Every point of `B` is closed, so `SB` is finite;
     -- pigeonhole on an infinite strictly-increasing sequence hitting `B` gives a collision
     -- `P ≫ f^[m] = P ≫ f^[k]` (`m < k`), forcing eventual periodicity of `iteratePoint`!
@@ -2810,8 +3519,10 @@ theorem fieldDML_of_rationalExtension_lam_lt_delta_of_expanding
 
 /-- Geometric compactification input (`main.tex` line 4317): every dominant non-birational
 endomorphism `f : X ⟶ X` of a normal integral quasi-projective surface (`dim = 2`) over a
-finitely generated characteristic-zero field extends to a dominant rational self-map `R` on a
-smooth projective resolution `ν : S ⟶ Xbar` of a normal projective compactification `j : X ⟶ Xbar`. -/
+finitely generated characteristic-zero field extends (possibly after passing to a finite field
+extension `K' / K` on which the smooth projective resolution is geometrically integral) to a
+dominant rational self-map `R` on a smooth projective resolution `ν : S ⟶ Xbar` of a normal
+projective compactification `j : X ⟶ Xbar`. -/
 def NormalCompactificationExtensionProperty : Prop :=
   ∀ {K : Type} [Field K] [CharZero K], (⊤ : IntermediateField ℚ K).FG →
     ∀ {X : Scheme.{0}} [AlgebraicGeometry.IsIntegral X]
@@ -2820,38 +3531,29 @@ def NormalCompactificationExtensionProperty : Prop :=
       ∀ (f : X ⟶ X) [IsDominant f], f ≫ π = π → ¬ Birat f →
         Nonempty (RationalCompactificationExtension π f)
 
-/-- Open-surface expanding collision bridge (`main.tex` lines 4321–4323): in the `λ < δ` branch,
-repeating the local proof of Theorem 1.3(2) with `lem:collision` yields `RationalFieldDML E.R`. -/
-def OpenSurfaceExpandingCollisionBridge : Prop :=
-  ∀ {K : Type} [Field K] [CharZero K] {X : Scheme.{0}} [AlgebraicGeometry.IsIntegral X]
-    (π : X ⟶ Sp K) [IsQuasiProjective π],
-    topologicalKrullDim X = 2 → (∀ x : X, IsIntegrallyClosed (X.Os x)) →
-    ∀ (f : X ⟶ X) [IsDominant f], f ≫ π = π → ¬ Birat f →
-    ∀ (E : RationalCompactificationExtension π f),
-      E.R.lam < (coverDegree E.R.q : ℝ) → DML.RationalSurface.RationalFieldDML E.R
-
-/-- Discharging `HigherDegreeNormalSurfaceDML` directly from `Theorem13Bridges` (`main.tex` 4316–4326). -/
+/-- Discharging `HigherDegreeNormalSurfaceDML` directly from `Theorem13Bridges` and
+`NormalCompactificationExtensionProperty` (`main.tex` 4316–4326): the `λ < δ` expanding branch
+is discharged directly by `Theorem13Bridges.expanding` without a separate redundant open-surface
+collision bridge. -/
 theorem higherDegreeNormalSurfaceDML_of_theorem13
     (B : Theorem13Bridges)
-    (hExt : NormalCompactificationExtensionProperty)
-    (hColl : OpenSurfaceExpandingCollisionBridge) :
+    (hExt : NormalCompactificationExtensionProperty) :
     HigherDegreeNormalSurfaceDML := by
   intro K _ _ hfg X _ π _ hdim hnorm f _ hf hb
   obtain ⟨E⟩ := hExt hfg π hdim hnorm f hf hb
   rcases lt_or_ge E.R.lam (coverDegree E.R.q : ℝ) with hlt | hge
-  · exact fieldDML_of_rationalExtension π hdim f hf E (hColl π hdim hnorm f hf hb E hlt)
+  · exact fieldDML_of_rationalExtension_lam_lt_delta_of_expanding B π hdim f hf E hlt
   · exact fieldDML_of_rationalExtension_lam_ge_delta B π hdim f hf hb E hge
 
-/-- Minimal Theorem 1.1 bridge constructor from `SmoothPicardCompactificationProperty` and
-`Theorem13Bridges` (+ compactification extension and `lem:collision` open-surface variant). -/
+/-- Minimal Theorem 1.1 bridge constructor from `SmoothPicardCompactificationProperty`,
+`Theorem13Bridges`, and `NormalCompactificationExtensionProperty`. -/
 theorem theorem11Bridges_of_smoothPicard_and_theorem13
     (hpic : SmoothPicardCompactificationProperty)
     (B : Theorem13Bridges)
-    (hExt : NormalCompactificationExtensionProperty)
-    (hColl : OpenSurfaceExpandingCollisionBridge) :
+    (hExt : NormalCompactificationExtensionProperty) :
     QuasiProjectiveSurfaceBridges where
   smoothPicard := hpic
-  higherDegNormal := higherDegreeNormalSurfaceDML_of_theorem13 B hExt hColl
+  higherDegNormal := higherDegreeNormalSurfaceDML_of_theorem13 B hExt
 
 end Theorem13ToTheorem11
 
@@ -2865,7 +3567,6 @@ structure SharpFullPaperBridges : Prop where
   smoothPicard : SmoothPicardCompactificationProperty
   thm13Sharp : SharpTheorem13Bridges
   normalCompactification : NormalCompactificationExtensionProperty
-  openCollision : OpenSurfaceExpandingCollisionBridge
   castelnuovo : CastelnuovoContractibility
   enriquesManin : EnriquesManinClassification
   curveAutFiniteOrder : CurveAutFiniteOrder
@@ -2882,7 +3583,6 @@ structure FullPaperBridges : Prop where
   smoothPicard : SmoothPicardCompactificationProperty
   thm13 : Theorem13Bridges
   normalCompactification : NormalCompactificationExtensionProperty
-  openCollision : OpenSurfaceExpandingCollisionBridge
   castelnuovo : CastelnuovoContractibility
   enriquesManin : EnriquesManinClassification
   curveAutFiniteOrder : CurveAutFiniteOrder
@@ -2897,7 +3597,7 @@ structure FullPaperBridges : Prop where
 theorem SharpFullPaperBridges.toFullPaperBridges (B : SharpFullPaperBridges) :
     FullPaperBridges where
   smoothPicard := B.smoothPicard; thm13 := B.thm13Sharp.toBridges
-  normalCompactification := B.normalCompactification; openCollision := B.openCollision
+  normalCompactification := B.normalCompactification
   castelnuovo := B.castelnuovo; enriquesManin := B.enriquesManin
   curveAutFiniteOrder := B.curveAutFiniteOrder
   p1BundleNoNegativeIsProduct := B.p1BundleNoNegativeIsProduct
@@ -2916,7 +3616,7 @@ theorem FullPaperBridges.toMinimalSurfaceExpanding (B : FullPaperBridges) :
 theorem FullPaperBridges.toQuasiProjectiveBridges (B : FullPaperBridges) :
     QuasiProjectiveSurfaceBridges :=
   theorem11Bridges_of_smoothPicard_and_theorem13
-    B.smoothPicard B.thm13 B.normalCompactification B.openCollision
+    B.smoothPicard B.thm13 B.normalCompactification
 
 end UnifiedBridges
 

@@ -154,7 +154,8 @@ lake build OAI.NumberTheory.Transcendence.Geo.Proj.AmpleProper \
     OAI.NumberTheory.Vojta.Geometry.LineBundle.Volume \
     OAI.NumberTheory.Transcendence.Geo.Smooth.SNCBasic \
     OAI.NumberTheory.Transcendence.Arith.Local.Adic \
-    OAI.NumberTheory.PadicHodge.PeriodInvariants.FiniteEtaleWittLift
+    OAI.NumberTheory.PadicHodge.PeriodInvariants.FiniteEtaleWittLift \
+    OAI.Algebra.LocalRing.HenselianLifting
 deps=$(lake env printenv LEAN_PATH)
 test -n "$deps"
 out=$(mktemp -d "$work/replay.XXXXXX")
@@ -169,182 +170,203 @@ mv Padic.compat DML/Padic.lean
 cp "$here"/*.lean .
 # Copy top-level Rapid.lean so `import Rapid` resolves cleanly (no unknown module prefix).
 cp "$here/../DML/Rapid.lean" Rapid.lean
-for f in P1FibrationDegrees PoleAtVertex PrimeMovingPull; do
-    if [[ ! -e "$f.lean" && -e "$here/bridge/$f.lean" ]]; then cp "$here/bridge/$f.lean" "$f.lean"; fi
-done
 bash "$here/units.sh"
 export LEAN_PATH="$deps:$out"
 modules=(
-         DML.Returns DML.Dense DML.Components DML.Surface DML.Backward DML.Schemes DML.Restriction DML.Height
-         DML.Peaks DML.SelectedChain DML.HeightLimit DML.Expanding DML.Sparse CanonicalBound DML.Divided DML.Interpolation
-         DML.Padic DML.LocalReturn DML.ResidueCycle DML.Precision DML.AffineCycle DML.History DML.LocalBackward IndependentLift
-         UnitCompat UnitPlaces UnitCharts UnitCoordinates UnitSpecialization FiniteTypeUnits LogDependence FiniteAncestors
-         RayReflection MonomialValues WeightApprox ValuationLimit BlowupWeights ChartGeneration ExceptionalMatrix ExceptionalGram
-         NefApproximation TriangleJets JetDivision DerivationSeparation AlgebraicInvariants SimpleInvariant PairPowers JetRemainder
-         BoundedSlope MatrixSpectrum BinaryRoot SliceResultant SliceDegree RankOneFactors OrbitThree GroupDivisionLift
-         CubicChartField CurveBirationalRecognition PoleOrderCubic FiniteGroupAction FixedCoverGalois HigherModelsOrdering KodairaHOneVanish P1FibrationDegrees
-         PlaneClass PoleAtVertex PrimeMovingPull ReturnCycleLinearAlgebra SkewLinearRecurrence TamePurity UnequalGrowth LangOrbit
-         Target Rapid StalkDifference LogPole UniformStates ExceptionalOrder HeavyCoordinate IrrationalWeight
-         WeightChart WeightLocus WeightPath ExceptionalPairing NefIntegral BlowupJet TranslatedDivisionLift FiniteGroupActionHelpers
-         SimultaneousMarkings ReturnTwoContracting TameLiftCore Residue Normalize Spread StalkDML LogDifferential
-         ExceptionalFractions ExceptionalPrime TrailingOrder AffineAxes FieldPartials HomogeneousPull LineSpecialization PlaneCluster
-         PolynomialChain PowerRigidity RationalWeight ResidueDirection DualExceptional PlaneHilbert StrictJet FiniteGroupActionUnivar
-         ReturnResidueClass Main FormalDisc LogLine ExceptionalRing FractionOrder BinaryPullback FormDerivation
-         FormReduction ShiftHomogeneous ChartInjection ClusterConditions MonomialCluster ValuationPair EulerDegree WeightOpen
-         CurveRatios PairColength StrictLift FiniteGroupActionUnivarAdd Marked OpenModel PolarizedHeight CurveUnits
-         IntegralDerivative BinaryCoprime DirectionNonzero DirectionalTranslation GradientIndependence PrimitiveReduction ClusterSeries JacobianNumerator
-         WeightAction WeightShear JetMinimal FiniteGroupActionPderivAdd Remaining EquationElimination DivisorChart LiftEstimate
-         LinearApproximation ConeJacobian TranslatedOrder PrimeSlope SaturatedRestrict SeriesIndependent IntegralWeights FiniteGroupActionRigidity
-         ClosedVisit DirectCandidate IntegralCurve LocalObstruction SpreadOrbit VisitCurve SmallEquation ChartFractions
-         DivisorRestriction TerminalJacobian ColengthStep NefSeries PrimeGap RationalChamber FiniteGroupActionLos FiniteGroupActionRigidityBase
-         FiniteGroupActionRigidityGaGm Collision CurveDetection VisitModel ProjectiveEquations ExceptionalConstruction IndependentJacobian JacobianFormula
-         OrderCost WeightSpecialization FiniteGroupActionDescent NumericTest RationalCandidate PencilBezout WeightedRelation PointTower
-         SaturatedField PrimitiveDirection FiniteGroupActionAssembly NumericFiniteness FieldDescent PencilHeight PencilInterpolation CanonicalEstimate
-         CoordinateTower TowerColength TowerCoordinates IrrationalEigen SectionGrowth Puncture PencilDegree AlgebraicInterpolation
-         InvariantRatio ValuativeBezout ExceptionalLocalization MonomialBranch TranslatedCharts ProperSections SingularMarks PencilBounds
-         RationalPencil ExcessInvariant TerminalJet ChartCollision OpenCurveUnits PencilNorthcott EigenPencil SurfaceCollision
-         Specializations PlaneMapAlternative ArithmeticOpen SpecializedPolynomial OrbitReduction SpecializedBounds GoodCycle RationalTests
-         SpecializedRoots Place AlgebraicValues WittLift AlgebraicTests LiftedCycle GeneratedTests ReductionSection
-         TestExtension StalkReturn WittField GeometricTests RamifiedReturn GeometricBounds StalkCandidate GeneratedEquations
-         LocalBudgets SmoothCycle IntegralRatios LocalProjective LocalRoot CriticalCycle LocalIntegral CriticalSpread
-         RatioEvaluation BirationalNormal WittBackward SectionHeight ContractedValue Postcritical BackwardCost ContractedCurve
-         BirationalDML Wandering InvariantOpen LayerAvoidance Overlap PairDescent SparseRelation OrbitPairs
-         Vertical AdmissibleImage LayerIntegral LayerCurve LayerValues LayerCompactification LogTarget ThinBoundary
-         LogSurface LayerUnits LogObstruction ThinFibers RepeatedValues EscapingRatios UnitEvaluation FiniteRankObstruction
-         UnitRigidity UnitDimension PrimeProducts PrimeBoundary FactorialBoundary IntegralFibers PlaneCoordinates FactorialDML
-         GeometricFinite PlaneDescent BiratSupport ProperFibreDescent SectionDynamics PlaneDML PolynomialBadDescent BiratReduction
-         RationalProductFibre CanonicalEtale PolynomialCandidate BiratDescent CanonicalOpen AffineLayerPrime ExtensionDim ProjectiveDML
-         JacobianPrime AffineLayerBoundary AffineLayerVisits LayerIdealPull SurfaceStatement WanderingPrime BiratStatement CanonicalDML
-         DenseReturn FiniteResiduePoints CurveVertices LatePrime CriticalDescent ArithmeticEmbedding BackwardGraph CurveProjection
-         CriticalRational SmoothResidue GeometricFiberBound PostcriticalField SmoothSpread PrimeCurve ProjectiveSmoothSpread SmoothAll
-         PolarizedBranch FibrationSpread StableOpen OrderedEtale SmoothFibrationSpread JacobianChain SmoothFibrationModel EulerOrder
-         WanderingDML PullbackOrder VolumeDerivative ClosedCoordinates ContractedJacobian DvrBound EtaleStratum BranchApproximation
-         FactorBound JacobianMultiplicity PowerSubring RatioPower RaySum UnitRootLift BranchPowerUnit CartierCurve
-         ApproximateGenerator PrimeEquation NearDivision PreparedParameter EffectiveQuotient MonomialIndex JacobianSum TangentIndex
-         HilbertSteps BalancedIndex ProperCut CutGrowth PositiveCurve PullbackBig OrderedBig OrderedThreshold
-         OrderedModels OrderedResolution OrderedComponents FiberPower OrderedCover OrderedGeneralType OrderedCurveBound CurvePositivity
-         NumericFinitePull TameDerivative SplittingJacobian SplittingSlope ComponentEtale CurveTuple SplittingFamily ThreeCurveCover
-         TupleComponent UniformTuples GenericSheets GenericTuple SplitDegree CurveNormalization BranchFractions CurvePoleSaturation
-         FlatCurveTarget GenericDegree SmoothCurveRecognition BirationalImageDegree FlatProjection FullSplittingFamily CubicSchemeSmooth NormalizedChain
-         SplitSectionsField ChainExclusion SplitCoverImage CurveSectionDifference SplitCoverComponents CurvePoleDimension PointDegree SplitComponentIso
-         PointDerivative SplitCoverDistinctComponents CanonicalFloor PrimeChainExclusion TwoPlaces GeometricLayer AffineTwoPlaces PolarizedCandidate
-         SurfaceEquations AffinePrimeChain ZeroSamples GeometricSamples InterpolationCut PointSamples GeneratedLifts LayerSamples
-         GeneratedSamples LayerDegreeGrowth IteratedBranch FieldIterate PrimeTransport GeneratedClosure GeometricBoundary BranchModel
-         FiniteTranscendence BoundaryTransport NumberFieldBranch MarkedModel BranchBaseChange SectionBranchBound StablePlaces AlgebraicDescent
-         BoundaryRepeat PolarizedDML BoundaryPeriodWord RepeatedResidue BranchConjugacy RationalVertices NegativeOrbit GeneralTypeBaseDML
-         GeneratedAncestors VertexLift NegativeDescentOrbit CurveGeneralTypeChange TwoHeightComparison BoundedAncestors CostNorthcott HeightRatioComparison
-         GeneratedCurves ReductionCycleHeight UnequalPolarizedVisits AmpleGapBackward UniformPolarized FiniteCurveProjection AmpleGapAncestors GeneratedSurfaceChain
-         UniformExtensions DominantMapFromCurve AmpleGapCurves SurfaceChainModel LocalColength AmpleGapSurfaceChain ChainExclusionModel FibreLength
-         AmpleGapChainModel ChainExclusionDML FibreComparison PrimeOrder SingleFibreLength AmpleGapDML BoxLength CurveGraphImage
-         PlaceFibres BranchVanishing LengthTruncation SurfaceColength BranchDegree BoundaryContact LengthDecay LengthGap
-         ReturningIntersection ValuationIdeal PlaceSubsequence PlaceGrowth InverseDepth VerticalSquare LengthRigidity GapGrowth
-         PeriodicLength PeriodicDepth PrimeReturns DepthBlock FiniteExceptions BlockGrowth ThinRamification AlgebraicMultiplicity
-         QuadraticSections PolarizedRank ExceptionalFibre CurveTrace TraceComparison PeriodicCurve PeriodicStops StoppedBlock
-         WanderingMultiplicity RankOnePrime GeometricDescent AvoidanceDML ExceptionalCycles RankOneDML ExpandingDegree FixedExceptions
-         ExceptionalCurve ShortCycle FiniteExceptional AttractionLimit AttractionOrder DivisorUnit ExceptionalObstruction FixedSupport
-         FullZero InitialMonomial InvariantExtension ParameterCancel PlaneChart TangentNilpotence UnitWeight FixedGerm
-         DivisorFrame GeometricSquare ParameterOrder TangentKernel StalkCoefficients AffineParameter InvariantProjection CubicOrigin
-         ExactOrders OrderComparison BranchStalkFacts KernelHyperplane FactorialFrame ExceptionalChange GeometricPrime PrimeIdealChange
-         PrimeRamification CubicRange AttractionGrowth BranchMonomial RadialOrder PicardExcision CriticalProjection AsymmetricRange
-         MaximalTangent ReturnAttraction BranchContacts BranchTangent BinaryInitial RadialChainRule RadialProducts CyclicPicard
-         PicardDecomposition BranchOrderComparison PrimeDescent MaximalFibre PeriodicMaximum BranchBalanced RadialStable RadialQuotient
-         PlaneGeometry BiratThreeUnits FibrationLocalDegree PrimeFibre FixedStalk MaximalCycle StalkRank AttractionMultiplicity
-         MovingIndex RadialPrime CenteredAxes ChartFunctionField DirectOpen DivisorialEigen HyperplaneDivision LineKernel
-         LineParam LineRate LineThrough OpenCandidate PlanePicard PrimeGerm ProjectiveLineDegree SectionChart
-         FibrationFibres FibrationLiftRank IdealTransport PrimeAscent LineFullOrder FullCycles MovingBranch RadialPull
-         GenericAxes ExceptionalSeed FormCommonZeros PointedLinearAlgebra LineCoordinates PlaneMultiplier PrimeSupport LineImageDegree
-         LinearPencil StandardP1Cut FibrationFibreDegree FibrewiseIsoCriterion FibrationDegreeProduct AttractionChange AxisGeneration PlaneForms
-         PointedProjectiveAction LineEquation PlaneTower DirectionCritical DirectionMap PencilVanishing DefectChange ExtensionEquivalence
-         LocalLengthChange MaximalBranch FormBaseFree SectionForms PointedProjectiveLine LineTower PlaneChange PlanePointDescent
-         ProductCriticalMap LineIncidence DefectPlaneChange AbsoluteDML ContractionVisits AttractionDML CenteredAction LineTowerOver
-         PlaneDegreeChange PlaneObstruction PlaneTowerMap UnequalOrbitGeometry FullAttraction LineJets LinePlaces ProjectionForms
-         TransversalLine ContractionOpenTransfer GeneralTypeBaseChangeDML SurjectiveFieldDML FormField LineTowerFinitelyGenerated PlaneUniformChain PlaneField
-         PlaneBoundaryDescent IrredGenericHeight PencilDegreeMap PointOrderStep LinearSectionChange PencilGerm PointDirection RayCoordinates
-         VectorCenter SectionCurve GeneralTypeBaseField LayerVertices PlaneAvoidance UnequalRationalOrbit DirectionDegree IncidentOrder
-         LineFibre PencilVertex PuncturedPlane RayOrder PointOrderGrowth LinearFlow LinearRows PowerSupport
-         MarkedVertices PlaneWandering PeriodicCurveVisits LineEtaleIdeal LineGerm PencilOpen PencilProjection ProjectiveExt
-         DownDegree CommonPlaneFinite InvariantCurvePower PlaneEigenInput PlaneMarkedLift PlaneWitness PeriodicProductVisits TangentLine
-         ProjectionExists PairEtale ProjectionFibre SectionObstruction PrimitiveTriple ParameterBase StalkCoordinates PlaneClosed
-         SwapProductVisits QuadraticPencil RadialCoprime RadialParameters ProjectionDynamics PairDivisor VerticalFibre ParameterForms
-         StalkCost StalkFraction PlaneReduction UnequalProductRational PencilBase PairDegree NormalizedIdentity SubstInjective
-         ShortSection ValuationCentre PlanePower DirectionCardinality DistinctSpecialization ExtendProjection HorizontalDegree InvariantDirections
-         VerticalOrbit VerticalRamification OrderedDirections ReducedPencil SmallFibreSection DivisorialRigidity PlaneAttraction PencilCount
-         HorizontalMap LinesInClosed ProjectionJet RadialDerivation SecantDegree BaseTrace PencilIdentity PrimitivePullback
-         ChartDominance PlaneMaximalPoint CurveMapCanonical PencilSingleton VerticalCritical SplitDirections InvariantDirection PrimeGradient
-         ChartCriterion ClosedAttraction ExceptionalDirections RadialPreimage TraceExclusion DirectionTransport PrimeDegreeBound ExceptionalInjection
-         QuadraticObstruction PencilFrame RadialTarget FibrationSpecialization NumericChainRelation PencilTrace VectorGerm FourFactors
-         FiniteChartTest RateCriterion MovingKernel RadialFactors FibrationTrace PencilSeparate ConstantDirection RadialCritical
-         RaySimple FibrationSeparation PencilExclusion PlaneDirections PencilOrder PencilUniform LinearTransport RayPullBound
-         PencilBranch PlaneChainFailure ConicBasis ConicRank DirectionBracket ExtremeKernel GeneralizedDirections LeftEigenform
-         LinearIterates SegreForms ChainDefect PlanePencilReduction ConicNormal LinearPatch SingleWeight PolynomialWeights
-         SpectrumTransport SegreDiagonal SegreResultant SegreScale FullOrderDML PencilResidual ConicTransport ShiftDirection
-         SegreFactors DefectAscent PlaneOrbitLift SegreCover ExtremeWeight SegreObstruction FullPlaneCriterion RegularPolynomial
-         SpectralPower QuadraticField PlaneOrderUniform LinearObstruction PlaneReturnObstruction NormalizedTransport DivisorialPencil PencilIterates
-         EigenObstruction FullChart ChartReturn PlaneChartObstruction InvariantPrimeReturn PrimePullbackOrder GeneralMovingPrime PlanePrimeForm
-         GeneralPrimeIso AffineLiftOrbit ReducedPrimeForm NegativeStep PrimePowerIdentity CriticalSquareFactor MovingSupport WanderingDeterminant
-         InvariantLowDegree PlaneThreeCases ClosedPrimeFailure ConicExclusion DirectMarked InvariantOpenChain InvariantFactors LinePowerForm
-         TwoPrimeBound AffineLineReduction DescendLinearFailure FiniteCoefficients LineKernelPower LineRamification ReturningLines PlaneDichotomy
-         ExcessOnLine LineIdealBound LinePairGerms MovingBoundaryPower PlaneAlternatives PeriodicCentres LineFullCycle NonlinearLayer
-         RayFactorisation LineChainObstruction FullTransverse PullRayList RayCancellation RayPairOrder BoundaryCycles LinePointLength
-         MovingTransverse RayDegree RayExcess ExcessChange RayGapStep LineExcessDescent HighRay LineField
-         LineAttraction MarkedWitness MaxRayGap PlaneMarkedAlternatives ExcludeFullCentre ReturnDefect TransverseBound TwoLineOrder
-         ReturnTransport AllTransverse LineStrictDescent DegreeMultiplicity LineReturnDML AdjacentContacts StrictCycles SharpContact
-         StrictDirections ReturningLineDML PlaneStrictAlternatives StrictMultiplicity BranchResidue BranchValueStep ZeroDirection ResidueCycle
-         ContactMinimum CurveExceptions MovingCoefficients StableCentres TransverseChange TransverseCoefficients TwoBoundaries WeightedTransfer
-         MovingContact CurveRamificationOrder MovingScale ZeroCycleChange SwapPlaces TwoMultiplicity MovingWeighted WeightedStep
-         MovingMultiplicity FibrationExceptions ThreeFibres VerticalWeight BoundaryFrame CriticalInteger TwoChainBound WeightedContact
-         SwapStep CanonicalCurveEtale FibrationSmallBranch SmoothFibrationExclusion VerticalCut FrameIndependence SwapExclusion FiniteFlatDegreeComposition
-         GeneratedFibrationDML SmoothFibreData VerticalPicard CriticalNormalization FrameOrder FrameTransport ProductCoverDegree FibrationBaseFactor
-         FibrewiseIsoCurve P1VerticalCut MovingFibre WeightedOrder OriginalBoundary CurveSection NumericFibrationExclusion P1Polarization
-         BoundaryObstructionChange GenericCurveSection NonPCFFibrationDML PrescribedLines FailingExtension BoundaryCriterion BoundaryArithmetic LineCycleCap
-         PermutationChange AlternatingArithmetic TwoLineExclusion AlternatingPolynomial QuadraticPair AlternatingDependence UniqueReturningPrime QuadraticReturning
-         QuadraticBoundary GeometricQuadratic AxisPath AxisRay ResidueNoncancel SingletonGeometry SlowAttraction WeightedChartValues
-         CrossingFibre FullCycleOrder SingleLineExists AxisTransverse NoTripleCross TransverseLinear InvariantLineChart MovingParameters
-         RayOrderStep TriangleCover AsymmetricPull MovingParameterUnit TransverseTwo TriangleOrder AsymmetricExclusion OrbitPairGeometry
-         QuadraticAlignment QuadraticOriginal QuadraticUniform QuadraticEigenvaluation OriginalMarkedChain BoundaryLabels MarkedRamification MovingBranchValue
-         MovingFrames SystemLabels MovingResidueBound MovingResidueTransport MovingWeightedChain TwoLabelArithmetic FullPlaceBound LabelConjugacy
-         MovingResidues TwoLabelDependence MovingResidueCycle MovingMultiplicityStrict StrictMovingResidue MovingDegreeStrict BoundarySystem SystemArithmetic
-         SystemBaseChange SystemIndependence SystemOrder SystemObstruction QuadraticSystemArithmetic SystemCriterion QuadraticResidueTest GeometricResidueArithmetic
-         PrimeIntersectionSign ContractReturn NegativeUnique BiratPicardInjective NegativePrimeOrbit ContractionPicard GenericFibreFrames NegativePolarization
-         InvariantPrimeClosure BiratOneStep RelativeGenericPicard NegativeCurvePeriod GenericSectionGenerator NegativeContraction PolarizedContraction ContractionMargin
-         DescendedPositivity NegativeSectionDegree PCFSurfaceDML SurfaceIntersection DescendedMargin NegativeFibreDegree FormalBallDML PlaneUniformityDML
-         SurfaceIntersectionPairing GenericSectionCut TameLiftDML ValuationTreeSkew EffectivePrimePresentation IntersectionDifference RelativePicard SectionP1Comparison
-         TameLiftLocal ValuationTreeCoords AmpleIntersection ZeroIntersectionDML IntersectionSectionFormula P1CyclicChart VerticalCriticalFibre PointedRelativePicard
-         TameLiftBall ValuationTreeOrbit CompleteIntersection P1DegreeLineIso PCFVerticalPrime ProductFibrePrime PointedRelativePicardCyclic FormalBallDML2
-         FormalBallEvalDML ValuationTreeEigen FlatCut ProductPrimeOrbit RelativePicardP1 CurveChainReductionDML BertiniIntersection CurveDegreeFieldChange
-         ReducedCartierPrime CurveGeneratedDegree ProductFieldDML FormalBallDeepDML IntersectionProjection SurfaceBignessHeight ReducedCartierPresentation GeometricCurveAmpleness
-         ProductPCF CurveTargetsDML FibrationActualDegree IntersectionProjectionFormula GeometricCurveDegrees ProductPCFCriterion RuledFibreDegreeOne FibreNumericalClass
-         FiniteSurfaceProjection IterateDynamicalDegree PrimeSelfProjection CurveHeightSteps FibreDegreeFactor PolarizedFibrationDegrees RelativeCanonicalFibre RelativeNumericalSpan
-         CurveHeightRatio UnequalDegreeVisits FibrationHeight NonPCFAutoDegree P1SquareMap FibreIntersectionDegree NegativeSectionP1 NegativeSectionPolarized
-         RelativeNumericTwist RelativeNumericalBasis ChoosingReductionCycle UnequalDegreeRationalOrbit CartierCriterion PartialFibersLowFunction LineTowerPolarized P1CanonicalDegree
-         P1DegreeOneIso CurveMapDegreeScaling NumericCurvePull RelativeFactor UnequalDegreeProductRational BlowupClasses PartialFibersMonodromy LineDynamicSquare
-         RelativeCanonicalIntersection P1FieldChange PointedP1MapIso BoundedFamily HodgeIndex NumericPullbackScaling HorizontalPositive NegativeRuling
-         RulingVerticalFactor ThreeSectionsMap CurveDegreeBaseMap CanonicalLiftTrace LinePolarizedDescent RelativeCanonicalNumerics RelativeSectionDerivative P1FieldChangeDegree
-         BoundedFamilyMain ExpandHeight BiratTheorem NegativeSectionNumeric NumericIterateDegrees RelativeAmpleGap PCFNegativeBranch NegativeRulingPolarized
-         RelativeProductChange SectionFibreMapIso SectionPairIntersection UnequalDegreeProductBaseChange SectionDerivativeGenerator P1GeometricIntegral BFM_CurveVanish BFM_P1Vanish
-         ExpandingRationalBridge BiratMorphismDML OrderedBigNumeric PeriodicCurveNumeric SplitDegreeNumeric RelativeTwistClass GeneratedPCFNegativeDML FiniteCurveReducedChange
-         RuledFibreChange SectionProductFibreIso SectionProductNonnegative UnequalDegreeProductScheme SectionEquationBasis BFM_CurveVanish2 ExpandingRationalDML OpenSurfaceReduction
-         OrderedModelsNumeric PeriodicStopsNumeric SplitCurveCover RuledGenericSquare ThreeSectionsProductIso UnequalDegreeProductTower PrimeSectionEquationBasis BoundedFamilyClosure
-         ExpandingHeightChain ChainExclusionNumeric WanderingMultiplicityNumeric SplitCurveCoverComponents SectionBaseChangeSquare FibreIsoBaseIso SectionMapConstant UnequalDegreeProductField
-         RelativeVolumeLeibniz RapidDML ExpandingBridgeClose PrimeChainExclusionNumeric ThreeSectionsTrivialization FiniteGroupKernel GeomIntegralDescent RelativeSectionGluing
-         FibrationSmallBranchNumeric ProductSectionClass SectionConstantsDistinct IsogenyDominatesDivision FieldAmalgam PrimeSectionAdjunction ProductMapSplit GoodIsogenyDivision
-         GeomFieldDescent SectionAdjunctionIntersection ProductAmple FiniteEtaleCoverLift GeomIntegralFieldReflection RelativeAnticanonical SectionSelfFieldChange ProductAmpleGap
-         ProperGroupPointed GeomSourceIso RelativeXiNef ProductDegreeScaling ProperGroupTranslation GeomIntegralSquare RelativeCanonicalCoordinates EqualProductNoChain
-         SchemeEtaleCoverLift MinimalSurfaceReduction SmoothPairModel RelativeCanonicalAction GeneralSchemeEtaleLift SmoothProjectiveSurfaceDML ProductModelSquare RelativeCanonicalFiniteDML
-         RuledNumericalPolarization SchemeEtaleCoverMaps P1ProductFieldChange ProductGeometricIntegral ProductModelDynamics UnequalDegreeProductAll EllipticRuledFiniteDML RelativeCriticalCanonical
-         ZeroCanonicalDisjoint RuledPolarization SchemeEtaleCoverOver P1ProductFieldLine P1ProductFieldDegree EtaleP1ProductFG P1ProductNonPCF UnequalDegreeProductSymmetric
-         RuledPCFFiniteZero ZeroCanonicalHorizontal RuledPolarizationCanonical RuledPullCoordinates IsoSchemeEtaleCoverLift CurveP1JointStage P1PairFieldChange P1ProductBaseMapDML
-         EllipticProductCoverDML NegativeHorizontal ZeroCanonicalCover RuledP1NonPCF CurveP1EtaleModel P1PairSchemeFG EtaleP1ProductField EllipticProductCoverDegrees
-         RuledCoverSections ThreeZeroPrimes GeneratedNegativeNumericDML P1PairBaseMapDML EqualP1ProductModelDML NegativeSectionRecognition ProductMissingSection GeneratedNegativeRulingDML
-         P1PairFieldFG EtaleP1ProductAll NegativeSectionUnique RuledCoverEtale NegativeRulingNumericField P1PairFieldAll NegativeSectionAffineComplement RulingTwoIterates
-         ZeroCanonicalEtale NegativePrimeRulingDML ZeroCanonicalTrivialization RuledMapLift EtaleCoverCanonical EllipticRuledCoverMap EtaleP1CoverIso EllipticRuledLiftDML
-         EllipticRuledUnequalLift TrivialCoverRefinement RuledProductOfIsoCover SkewLinearDML GroupCoverRefinedLift RuledProductFieldDML EqualDegreeDML GroupRuledCoverDML
-         RuledP1InfiniteZero QuasiProjectiveSurfaceDML RationalSurfaceDML RuledP1Alternative Check RuledSurfaceReduction NegativeSectionDML FullPaperDML
+         AlgebraicInvariants BinaryRoot BlowupWeights BoundedSlope CanonicalBound ChartGeneration CubicChartField CurveBirationalRecognition
+         DML.Divided DML.Height DML.Peaks DML.Returns DML.Dense DML.Components DML.Interpolation DML.Padic
+         DML.LocalReturn DML.ResidueCycle DML.AffineCycle DML.History DML.Precision DML.LocalBackward DML.Surface DML.Backward
+         DML.Schemes DML.Restriction DML.SelectedChain DML.HeightLimit DML.Expanding DML.Sparse DerivationSeparation ExceptionalGram
+         ExceptionalMatrix ExceptionalPairing DualExceptional CurveRatios FiniteAncestors FiniteGroupAction FiniteGroupActionHelpers FiniteGroupActionUnivar
+         FiniteGroupActionUnivarAdd FiniteGroupActionPderivAdd FiniteGroupActionRigidity FiniteGroupActionLos FiniteGroupActionDescent FiniteGroupActionRigidityBase FiniteGroupActionRigidityGaGm FixedCoverGalois
+         GroupDivisionLift HigherModelsOrdering IndependentLift JetDivision JetRemainder KodairaHOneVanish LangOrbit LogDependence
+         LogPole LogDifferential LogLine CurveUnits MatrixSpectrum MonomialValues ExceptionalOrder ExceptionalFractions
+         ExceptionalPrime ExceptionalRing FractionOrder HeavyCoordinate IntegralDerivative IrrationalWeight NefApproximation NefIntegral
+         OrbitThree PairPowers PlaneClass PoleOrderCubic RankOneFactors Rapid RayReflection Residue
+         Main Marked OpenModel PolarizedHeight EquationElimination ReturnCycleLinearAlgebra ReturnTwoContracting ReturnResidueClass
+         SimpleInvariant SimultaneousMarkings FiniteGroupActionAssembly SkewLinearRecurrence SliceDegree SliceResultant SmallEquation ProjectiveEquations
+         PencilBezout PencilHeight PencilDegree StalkDifference StalkDML FormalDisc TamePurity TameLiftCore
+         Target Normalize Remaining ClosedVisit DirectCandidate IntegralCurve Collision LocalObstruction
+         Spread SpreadOrbit TrailingOrder TranslatedDivisionLift TriangleJets BlowupJet PlaneHilbert UnequalGrowth
+         UniformStates UnitCompat UnitPlaces UnitCharts UnitCoordinates UnitSpecialization FiniteTypeUnits ValuationLimit
+         ValuationToPencil VisitCurve CurveDetection NumericTest NumericFiniteness SectionGrowth VisitModel RationalCandidate
+         FieldDescent Puncture ProperSections SingularMarks ChartCollision OpenCurveUnits SurfaceCollision ArithmeticOpen
+         OrbitReduction GoodCycle Place WeightApprox WeightChart AffineAxes BinaryPullback BinaryCoprime
+         DivisorChart ChartFractions DivisorRestriction ExceptionalConstruction FieldPartials ChartInjection FormDerivation DirectionNonzero
+         ConeJacobian DirectionalTranslation FormReduction GradientIndependence HomogeneousPull LineSpecialization LinearApproximation PairColength
+         PlaneCluster ClusterConditions ClusterSeries MonomialCluster PolynomialChain EulerDegree JacobianNumerator PowerRigidity
+         PrimeSlope NefSeries PrimeGap PrimitiveReduction RationalWeight ResidueDirection SaturatedRestrict SeriesIndependent
+         ShiftHomogeneous StrictJet StrictLift JetMinimal ColengthStep LiftEstimate OrderCost TerminalJacobian
+         IndependentJacobian JacobianFormula PointTower CanonicalEstimate CoordinateTower SaturatedField InvariantRatio RationalPencil
+         TowerColength TowerCoordinates TranslatedOrder ValuationPair ValuativeBezout ExcessInvariant EigenPencil WeightLocus
+         WeightOpen WeightAction WeightPath WeightShear IntegralWeights RationalChamber WeightSpecialization PrimitiveDirection
+         IrrationalEigen ExceptionalLocalization MonomialBranch TranslatedCharts PlaneMapAlternative TerminalJet WeightedRelation PencilInterpolation
+         AlgebraicInterpolation PencilBounds PencilNorthcott Specializations SpecializedPolynomial SpecializedBounds RationalTests SpecializedRoots
+         AlgebraicValues AlgebraicTests GeneratedTests TestExtension GeometricTests GeometricBounds GeneratedEquations IntegralRatios
+         LocalBudgets LocalProjective LocalRoot LocalIntegral RatioEvaluation SectionHeight BackwardCost WittLift
+         LiftedCycle ReductionSection StalkReturn RamifiedReturn StalkCandidate SmoothCycle CriticalCycle CriticalSpread
+         BirationalNormal ContractedValue ContractedCurve Wandering LayerAvoidance Overlap PairDescent SparseRelation
+         OrbitPairs Vertical AdmissibleImage LayerIntegral LayerCurve LayerCompactification LayerValues LogTarget
+         ThinBoundary LogSurface LayerUnits RepeatedValues EscapingRatios FiniteRankObstruction ThinFibers UnitEvaluation
+         UnitRigidity UnitDimension PrimeProducts PrimeBoundary FactorialBoundary IntegralFibers GeometricFinite BiratSupport
+         BiratReduction BiratDescent ExtensionDim PlaneCoordinates PlaneDescent PolynomialBadDescent ProperFibreDescent RationalProductFibre
+         SectionDynamics CanonicalEtale CanonicalOpen JacobianPrime SurfaceStatement DenseReturn CriticalDescent FiniteResiduePoints
+         ArithmeticEmbedding SmoothResidue SmoothSpread ProjectiveSmoothSpread FibrationSpread SmoothFibrationSpread SmoothFibrationModel WanderingPrime
+         CurveVertices BackwardGraph LatePrime CurveProjection GeometricFiberBound PrimeCurve PolarizedBranch OrderedEtale
+         JacobianChain EulerOrder PullbackOrder VolumeDerivative ClosedCoordinates ContractedJacobian DvrBound BranchApproximation
+         BranchPowerUnit EtaleStratum FactorBound JacobianMultiplicity CartierCurve PowerSubring ApproximateGenerator NearDivision
+         PrimeEquation EffectiveQuotient JacobianSum HilbertSteps ProperCut CutGrowth PositiveCurve PullbackBig
+         OrderedBig OrderedThreshold OrderedModels OrderedResolution OrderedComponents FiberPower OrderedCover OrderedGeneralType
+         OrderedCurveBound CurvePositivity NumericFinitePull RatioPower RaySum TameDerivative SplittingJacobian SplittingSlope
+         ComponentEtale CurveTuple SplittingFamily ThreeCurveCover TupleComponent UniformTuples GenericSheets GenericTuple
+         SplitDegree CurveNormalization BranchFractions CurvePoleSaturation FlatCurveTarget GenericDegree BirationalImageDegree FlatProjection
+         FullSplittingFamily NormalizedChain ChainExclusion CurveSectionDifference CurvePoleDimension PointDegree PointDerivative CanonicalFloor
+         PrimeChainExclusion GeometricLayer SmoothCurveRecognition CubicSchemeSmooth SplitSectionsField SplitCoverImage SplitCoverComponents SplitComponentIso
+         SplitCoverDistinctComponents SurfaceEquations TwoPlaces UnitRootLift PreparedParameter MonomialIndex TangentIndex BalancedIndex
+         WittField WittBackward Postcritical BirationalDML CanonicalDML CriticalRational InvariantOpen LogObstruction
+         FactorialDML PlaneDML PolynomialCandidate AffineLayerPrime AffineLayerBoundary AffineLayerVisits AffineTwoPlaces LayerIdealPull
+         AffinePrimeChain PostcriticalField ProjectiveDML BiratStatement SmoothAll StableOpen WanderingDML PolarizedCandidate
+         ZeroSamples GeometricSamples InterpolationCut PointSamples GeneratedLifts LayerSamples GeneratedSamples LayerDegreeGrowth
+         IteratedBranch FieldIterate PrimeTransport GeneratedClosure BranchModel FiniteTranscendence GeometricBoundary BoundaryTransport
+         MarkedModel NumberFieldBranch BranchBaseChange AlgebraicDescent PolarizedDML BranchConjugacy RationalVertices GeneralTypeBaseDML
+         CurveGeneralTypeChange GeneratedAncestors SectionBranchBound StablePlaces BoundaryRepeat BoundaryPeriodWord NegativeOrbit NegativeDescentOrbit
+         RepeatedResidue TwoHeightComparison CostNorthcott HeightRatioComparison AmpleGapBackward ReductionCycleHeight UnequalPolarizedVisits FiniteCurveProjection
+         DominantMapFromCurve VertexLift BoundedAncestors GeneratedCurves AmpleGapAncestors AmpleGapCurves UniformPolarized GeneratedSurfaceChain
+         SurfaceChainModel AmpleGapSurfaceChain ChainExclusionModel AmpleGapChainModel AmpleGapDML ChainExclusionDML UniformExtensions LocalColength
+         FibreLength FibreComparison PrimeOrder BoxLength LengthTruncation SingleFibreLength BranchVanishing CurveGraphImage
+         BranchDegree PlaceFibres BoundaryContact PlaceGrowth GapGrowth PlaceSubsequence SurfaceColength LengthDecay
+         LengthGap ReturningIntersection InverseDepth PeriodicLength PeriodicDepth PrimeReturns DepthBlock FiniteExceptions
+         BlockGrowth ThinRamification AlgebraicMultiplicity QuadraticSections PolarizedRank ExceptionalFibre CurveTrace TraceComparison
+         PeriodicCurve PeriodicStops StoppedBlock ValuationIdeal LengthRigidity VerticalSquare WanderingMultiplicity RankOnePrime
+         GeometricDescent AvoidanceDML ExceptionalCycles ExpandingDegree ExceptionalCurve FiniteExceptional AttractionLimit AttractionOrder
+         DivisorUnit DivisorFrame AffineParameter FactorialFrame FixedExceptions FixedGerm FixedSupport FullZero
+         InitialMonomial InvariantExtension GeometricSquare InvariantProjection ExceptionalChange CriticalProjection BranchOrderComparison FibrationLocalDegree
+         FibrationFibres FibrationFibreDegree FibrationLiftRank FibrationDegreeProduct FibrewiseIsoCriterion GeometricPrime ParameterCancel ParameterOrder
+         CubicOrigin ExactOrders CubicRange AsymmetricRange OrderComparison AttractionGrowth PicardExcision CyclicPicard
+         PicardDecomposition BiratThreeUnits PlaneChart PlaneGeometry ChartFunctionField DirectOpen DivisorialEigen ExceptionalSeed
+         HyperplaneDivision FormCommonZeros LineKernel LineParam LineRate LineThrough LineCoordinates LineEquation
+         OpenCandidate PlanePicard PlaneMultiplier PlaneTower PlaneChange PlaneDegreeChange PlanePointDescent PlaneTowerMap
+         PlaneBoundaryDescent PlaneUniformChain LayerVertices MarkedVertices PlaneMarkedLift PointedLinearAlgebra PointedProjectiveAction PointedProjectiveLine
+         PrimeDescent PrimeIdealChange PrimeFibre IdealTransport PrimeRamification PrimeAscent AttractionChange DefectChange
+         DefectPlaneChange ExtensionEquivalence AbsoluteDML ContractionVisits ContractionOpenTransfer GeneralTypeBaseChangeDML GeneralTypeBaseField LocalLengthChange
+         PrimeGerm PrimeSupport ProjectiveLineDegree LineImageDegree LinearPencil DirectionCritical DirectionMap LineTower
+         LineTowerOver LineTowerFinitelyGenerated PencilVanishing LineIncidence FullAttraction LineJets LinePlaces PencilDegreeMap
+         DirectionDegree LineFibre LineEtaleIdeal LineGerm PointOrderStep PointOrderGrowth DownDegree ProductCriticalMap
+         ProjectionForms IncidentOrder LinearSectionChange PencilGerm PencilVertex PointDirection RankOneDML ExceptionalObstruction
+         RayCoordinates RayOrder ReturnAttraction PeriodicMaximum AttractionMultiplicity MaximalBranch AttractionDML SectionChart
+         SectionObstruction ShortCycle StalkCoefficients BranchStalkFacts BranchMonomial BranchContacts BranchBalanced BranchTangent
+         CenteredAxes GenericAxes AxisGeneration MovingIndex MovingBranch PlaneForms FormBaseFree SectionForms
+         CenteredAction FormField StandardP1Cut SurjectiveFieldDML TangentNilpotence MaximalTangent MaximalFibre FixedStalk
+         LineFullOrder MaximalCycle FullCycles StalkRank TangentKernel KernelHyperplane RadialOrder BinaryInitial
+         RadialChainRule RadialProducts RadialQuotient RadialStable RadialPrime RadialPull TangentLine QuadraticPencil
+         RadialCoprime RadialParameters TransversalLine PencilOpen PuncturedPlane PencilProjection ProjectionExists ProjectiveExt
+         PairEtale PairDivisor PairDegree ProjectionDynamics PencilBase DirectionCardinality DistinctSpecialization ExtendProjection
+         HorizontalDegree LinesInClosed OrderedDirections BaseTrace PencilSingleton ProjectionFibre HorizontalMap CurveMapCanonical
+         InvariantDirections ExceptionalDirections PencilCount ProjectionJet RadialDerivation RadialPreimage PencilFrame MovingKernel
+         RadialFactors RadialTarget RadialCritical RaySimple PencilOrder RayPullBound SecantDegree SectionCurve
+         PowerSupport CommonPlaneFinite InvariantCurvePower PlaneEigenInput ParameterBase ParameterForms NormalizedIdentity PrimitiveTriple
+         ReducedPencil PencilIdentity PrimitivePullback InvariantDirection PrimeGradient SplitDirections StalkCoordinates StalkCost
+         ShortSection SmallFibreSection StalkFraction SubstInjective DirectionTransport PrimeDegreeBound FourFactors TraceExclusion
+         FibrationSpecialization FibrationTrace FibrationSeparation NumericChainRelation PencilTrace PencilSeparate PencilExclusion PencilUniform
+         UnequalOrbitGeometry IrredGenericHeight UnequalRationalOrbit PeriodicCurveVisits PeriodicProductVisits SwapProductVisits UnequalProductRational UnitWeight
+         PlaneObstruction PlaneChainFailure PlaneField PlaneAvoidance PlaneWandering PlaneWitness PlaneClosed PlaneReduction
+         PlanePower PlaneAttraction PlaneMaximalPoint ClosedAttraction PlanePencilReduction QuadraticObstruction RateCriterion ValuationCentre
+         DivisorialRigidity ChartDominance ChartCriterion ExceptionalInjection FiniteChartTest VectorCenter LinearFlow LinearRows
+         VectorGerm ConstantDirection PlaneDirections LinearTransport ConicBasis ConicNormal ConicRank ConicTransport
+         DirectionBracket ExtremeKernel GeneralizedDirections LeftEigenform LinearIterates LinearPatch PlaneOrbitLift PolynomialWeights
+         RegularPolynomial SegreForms SegreCover SegreDiagonal SegreResultant SegreScale SegreFactors SegreObstruction
+         SingleWeight SpectrumTransport ShiftDirection ExtremeWeight SpectralPower VerticalFibre VerticalOrbit VerticalRamification
+         VerticalCritical PencilBranch ChainDefect FullOrderDML DefectAscent FullPlaneCriterion PencilResidual QuadraticField
+         PlaneOrderUniform LinearObstruction NormalizedTransport DivisorialPencil PencilIterates PlaneReturnObstruction EigenObstruction FullChart
+         ChartReturn PlaneChartObstruction InvariantPrimeReturn PrimePullbackOrder GeneralMovingPrime GeneralPrimeIso NegativeStep PlanePrimeForm
+         AffineLiftOrbit ReducedPrimeForm PrimePowerIdentity CriticalSquareFactor MovingSupport WanderingDeterminant InvariantLowDegree PlaneThreeCases
+         ClosedPrimeFailure ConicExclusion DirectMarked InvariantFactors InvariantOpenChain LinePowerForm AffineLineReduction DescendLinearFailure
+         FiniteCoefficients LineKernelPower ExcessOnLine LineIdealBound LineRamification LineFullCycle LinePairGerms FullTransverse
+         MovingBoundaryPower NonlinearLayer PeriodicCentres LineChainObstruction BoundaryCycles ExcessChange LinePointLength LineExcessDescent
+         LineField LineAttraction PlaneDichotomy RayFactorisation PullRayList RayCancellation MovingTransverse RayPairOrder
+         RayDegree RayExcess RayGapStep HighRay TwoPrimeBound ReturningLines PlaneAlternatives MarkedWitness
+         MaxRayGap ExcludeFullCentre PlaneMarkedAlternatives ReturnDefect ReturnTransport LineStrictDescent LineReturnDML StrictCycles
+         TransverseBound AllTransverse DegreeMultiplicity AdjacentContacts SharpContact TwoLineOrder StrictDirections ReturningLineDML
+         PlaneStrictAlternatives StrictMultiplicity BranchResidue BranchValueStep ZeroDirection ResidueCycle ContactMinimum CurveExceptions
+         CurveRamificationOrder FibrationExceptions CanonicalCurveEtale FibrationSmallBranch FiniteFlatDegreeComposition GeneratedFibrationDML MovingCoefficients MovingContact
+         MovingMultiplicity MovingScale ProductCoverDegree StableCentres SwapStep ThreeFibres TransverseChange TransverseCoefficients
+         TwoBoundaries SwapPlaces TwoMultiplicity SwapExclusion TwoChainBound VerticalWeight SmoothFibrationExclusion VerticalCut
+         SmoothFibreData FibrationBaseFactor CurveSection FibrewiseIsoCurve GenericCurveSection P1VerticalCut NumericFibrationExclusion P1Polarization
+         NonPCFFibrationDML VerticalPicard WeightedTransfer MovingWeighted WeightedStep WeightedContact ZeroCycleChange BoundaryFrame
+         CriticalInteger FrameIndependence CriticalNormalization FrameOrder FrameTransport MovingFibre OriginalBoundary BoundaryObstructionChange
+         PrescribedLines FailingExtension BoundaryCriterion BoundaryArithmetic AlternatingArithmetic AlternatingPolynomial AlternatingDependence LineCycleCap
+         PermutationChange TwoLineExclusion QuadraticPair UniqueReturningPrime QuadraticReturning QuadraticBoundary WeightedOrder GeometricQuadratic
+         AxisPath AxisRay ResidueNoncancel SingletonGeometry CrossingFibre FullCycleOrder NoTripleCross SingleLineExists
+         SlowAttraction TransverseLinear MovingParameters AsymmetricPull AsymmetricExclusion MovingParameterUnit RayOrderStep TransverseTwo
+         TriangleCover TriangleOrder OrbitPairGeometry QuadraticAlignment QuadraticOriginal QuadraticUniform WeightedChartValues AxisTransverse
+         InvariantLineChart QuadraticEigenvaluation OriginalMarkedChain BoundaryLabels MarkedRamification MovingBranchValue MovingFrames MovingResidueBound
+         MovingResidueTransport MovingWeightedChain FullPlaceBound SystemLabels TwoLabelArithmetic LabelConjugacy MovingResidues MovingResidueCycle
+         MovingMultiplicityStrict MovingDegreeStrict StrictMovingResidue BoundarySystem SystemArithmetic SystemBaseChange SystemIndependence SystemObstruction
+         SystemCriterion SystemOrder QuadraticSystemArithmetic QuadraticResidueTest GeometricResidueArithmetic PrimeIntersectionSign ContractReturn BiratPicardInjective
+         ContractionPicard BiratOneStep GenericFibreFrames NegativePolarization NegativeUnique NegativePrimeOrbit InvariantPrimeClosure NegativeCurvePeriod
+         NegativeContraction PolarizedContraction ContractionMargin DescendedPositivity DescendedMargin NegativeSectionDegree NegativeFibreDegree PCFSurfaceDML
+         FormalBallDML PlaneUniformityDML RelativeGenericPicard GenericSectionCut GenericSectionGenerator SectionP1Comparison PointedRelativePicard SurfaceIntersection
+         SurfaceIntersectionPairing EffectivePrimePresentation AmpleIntersection IntersectionDifference IntersectionSectionFormula CompleteIntersection FlatCut BertiniIntersection
+         CurveDegreeFieldChange IntersectionProjection FibrationActualDegree IntersectionProjectionFormula FiniteSurfaceProjection IterateDynamicalDegree ReducedCartierPrime ReducedCartierPresentation
+         RelativePicard FibreNumericalClass FibreDegreeFactor P1CyclicChart P1DegreeLineIso PointedRelativePicardCyclic PolarizedFibrationDegrees FibrationHeight
+         CartierCriterion BlowupClasses CanonicalLiftTrace NonPCFAutoDegree PartialFibersLowFunction PartialFibersMonodromy PrimeSelfProjection RelativeCanonicalFibre
+         P1SquareMap LineTowerPolarized LineDynamicSquare LinePolarizedDescent P1CanonicalDegree P1DegreeOneIso P1FieldChange P1FieldChangeDegree
+         P1GeometricIntegral PointedP1MapIso RelativeCanonicalIntersection RelativeNumericalSpan FibreIntersectionDegree CurveMapDegreeScaling NegativeSectionPolarized NumericCurvePull
+         BoundedFamily BoundedFamilyMain BFM_CurveVanish BFM_CurveVanish2 BFM_P1Vanish BoundedFamilyClosure HodgeIndex BiratTheorem
+         BiratMorphismDML NumericPullbackScaling NumericIterateDegrees OpenSurfaceReduction OrderedBigNumeric OrderedModelsNumeric PeriodicCurveNumeric PeriodicStopsNumeric
+         RelativeNumericTwist RelativeNumericalBasis RelativeCanonicalNumerics RelativeFactor RelativePicardP1 HorizontalPositive NegativeSectionP1 NegativeRuling
+         NegativeRulingPolarized NegativeSectionNumeric RelativeSectionDerivative RuledFibreDegreeOne SectionDerivativeGenerator SectionEquationBasis PrimeSectionEquationBasis RelativeVolumeLeibniz
+         RelativeSectionGluing PrimeSectionAdjunction SectionAdjunctionIntersection RelativeAnticanonical SplitDegreeNumeric ChainExclusionNumeric PrimeChainExclusionNumeric SurfaceBignessHeight
+         OrderedPreimagesRamification SplittingCoverGeneralType TameLiftDML TameLiftLocal TameLiftBall FormalBallDML2 FormalBallEvalDML CurveChainReductionDML
+         FormalBallDeepDML CurveTargetsDML ThreeSectionsMap RelativeProductChange FiniteCurveReducedChange RuledFibreChange RuledGenericSquare SectionBaseChangeSquare
+         SectionFibreMapIso SectionPairIntersection SectionProductFibreIso SectionProductNonnegative SectionSelfFieldChange SplitCurveCover SplitCurveCoverComponents ThreeSectionsProductIso
+         FibreIsoBaseIso SectionMapConstant ThreeSectionsTrivialization ProductSectionClass ProductMapSplit ProductAmple SectionConstantsDistinct TwoLabelDependence
+         ValuationTreeSkew ValuationTreeCoords ValuationTreeOrbit ValuationTreeEigen VerticalCriticalFibre PCFVerticalPrime PCFNegativeBranch GeneratedPCFNegativeDML
+         ProductFibrePrime ProductPrimeOrbit CurveGeneratedDegree GeometricCurveAmpleness GeometricCurveDegrees CurveHeightSteps CurveHeightRatio ChoosingReductionCycle
+         ExpandHeight ExpandingRationalBridge ExpandingRationalDML ExpandingHeightChain ExpandingBridgeClose ProductAmpleGap ProductDegreeScaling EqualProductNoChain
+         ProductFieldDML ProductPCF ProductPCFCriterion RapidDML RelativeAmpleGap RelativeTwistClass RulingVerticalFactor UnequalDegreeVisits
+         UnequalDegreeRationalOrbit UnequalDegreeProductRational CurveDegreeBaseMap UnequalDegreeProductBaseChange UnequalDegreeProductScheme UnequalDegreeProductTower UnequalDegreeProductField FiniteGroupKernel
+         GeomIntegralDescent FieldAmalgam GeomFieldDescent GeomIntegralFieldReflection GeomSourceIso GeomIntegralSquare IsogenyDominatesDivision GoodIsogenyDivision
+         FiniteEtaleCoverLift MinimalSurfaceReduction ProperGroupPointed ProperGroupTranslation SchemeEtaleCoverLift GeneralSchemeEtaleLift SchemeEtaleCoverMaps SchemeEtaleCoverOver
+         IsoSchemeEtaleCoverLift SmoothPairModel ProductModelSquare P1ProductFieldChange P1ProductFieldLine ProductGeometricIntegral P1ProductFieldDegree CurveP1JointStage
+         CurveP1EtaleModel ProductModelDynamics EtaleP1ProductFG P1PairFieldChange P1ProductBaseMapDML EtaleP1ProductField EqualP1ProductModelDML P1ProductNonPCF
+         P1PairSchemeFG P1PairBaseMapDML P1PairFieldFG SmoothProjectiveSurfaceDML UnequalDegreeProductAll UnequalDegreeProductSymmetric EllipticProductCoverDML EllipticProductCoverDegrees
+         EtaleP1ProductAll P1PairFieldAll WanderingMultiplicityNumeric FibrationSmallBranchNumeric GeneratedNegativeNumericDML GeneratedNegativeRulingDML NegativeRulingNumericField ZeroIntersectionDML
+         RelativeXiNef RelativeCanonicalCoordinates RelativeCanonicalAction RelativeCanonicalFiniteDML EllipticRuledFiniteDML RelativeCriticalCanonical RuledNumericalPolarization RuledPCFFiniteZero
+         RuledPolarization RuledPolarizationCanonical RuledP1NonPCF RuledPullCoordinates ZeroCanonicalDisjoint ZeroCanonicalHorizontal NegativeHorizontal ZeroCanonicalCover
+         RuledCoverSections NegativeSectionRecognition NegativeSectionUnique NegativePrimeRulingDML NegativeSectionAffineComplement ProductMissingSection RuledCoverEtale RulingTwoIterates
+         ThreeZeroPrimes ZeroCanonicalEtale ZeroCanonicalTrivialization RuledMapLift EtaleCoverCanonical EllipticRuledCoverMap EllipticRuledLiftDML EllipticRuledUnequalLift
+         EtaleP1CoverIso RuledProductOfIsoCover RuledProductFieldDML RuledP1InfiniteZero RuledP1Alternative SkewLinearDML EqualDegreeDML QuasiProjectiveSurfaceDML
+         RationalSurfaceDML TrivialCoverRefinement GroupCoverRefinedLift GroupRuledCoverDML Check RuledSurfaceReduction NegativeSectionDML FullPaperDML
          AllSevenTheorems
 )
 
+# Pre-flight completeness check: every listed module MUST have its .lean file present,
+# no duplicate entries, and EVERY atg/*.lean file on disk MUST be included in modules[].
+dup_mods=$(printf '%s\n' "${modules[@]}" | sort | uniq -d)
+if [[ -n "$dup_mods" ]]; then
+    echo "ERROR: duplicate module(s) in verify_all.sh list: $dup_mods" >&2
+    exit 1
+fi
 for m in "${modules[@]}"; do
-    path=${m//.//}
+    path=$(printf '%s' "$m" | tr '.' '/')
+    if [[ ! -f "$path.lean" ]]; then
+        echo "ERROR: listed module missing .lean file on disk: $path.lean (module $m)" >&2
+        exit 1
+    fi
+done
+listed_mods=$(printf '%s\n' "${modules[@]}" | sort)
+for src in "$here"/*.lean; do
+    base=$(basename "$src" .lean)
+    if ! grep -Fxq "$base" <<< "$listed_mods"; then
+        echo "ERROR: atg/$base.lean exists on disk but is omitted from verify_all.sh modules list" >&2
+        exit 1
+    fi
+done
+echo "Pre-flight check passed: ${#modules[@]} modules present (0 missing, 0 omitted atg/*.lean, 0 duplicates)."
+
+for m in "${modules[@]}"; do
+    path=$(printf '%s' "$m" | tr '.' '/')
     lean -DwarningAsError=true -o "$path.olean" "$path.lean"
     echo "built $m"
 done
@@ -364,6 +386,7 @@ test "$(grep -c 'axioms' <<< "$report")" = "$(grep -c '^#print axioms' Check.lea
 cat > AuditAllSeven.lean << 'AUDIT_EOF'
 import AllSevenTheorems
 
+-- All 19 exported theorems of DML.AllSevenTheorems
 #print axioms DML.AllSevenTheorems.all_theorem_1_1
 #print axioms DML.AllSevenTheorems.all_theorem_1_1_of_sharpBridges
 #print axioms DML.AllSevenTheorems.all_theorem_1_2
@@ -383,10 +406,23 @@ import AllSevenTheorems
 #print axioms DML.AllSevenTheorems.all_theorem_1_7_dim_le_one
 #print axioms DML.AllSevenTheorems.all_theorem_1_7_smooth_pcf_polarized_dim_le_two
 #print axioms DML.AllSevenTheorems.all_seven_theorems_unconditional_summary
+
+-- Key rev2 sanity & fix theorems (Bugs 1-4 + SharpLocalReturnInput)
+#print axioms DML.RapidDML.graphResolution_of_proper_dom_involution
+#print axioms DML.ExpandingRational.exists_dominantRationalSurfaceMap_of_proper_dom_involution
+#print axioms DML.FullPaper.isProjective_sp_of_isFinite
+#print axioms DML.FullPaper.smooth_spMap_of_finiteField
+#print axioms DML.FullPaper.one_lt_coverDegree_of_extension
 #print axioms DML.FullPaper.fieldDML_of_rationalExtension
+#print axioms DML.FullPaper.fieldDML_of_regular_compactification_extension
+#print axioms DML.FullPaper.fieldDML_of_rationalExtension_lam_ge_delta
+#print axioms DML.FullPaper.fieldDML_of_rationalExtension_lam_lt_delta_of_expanding
 #print axioms DML.FullPaper.paper_theorem_1_1
 #print axioms DML.FullPaper.paper_theorem_1_2
 #print axioms DML.FullPaper.paper_all_unconditional_summary
+#print axioms DML.EqualDegree.equal_degree_prop_nongt
+#print axioms DML.EqualDegree.equal_degree_jordan_from_nongt
+#print axioms DML.EqualDegree.equal_degree_prop_nongt_generalType_signature
 #print axioms DML.RationalSurface.rationalFieldDML_id_no_counterexample
 #print axioms DML.RationalSurface.linear_growth_not_isBoundedOrQuadraticGrowth
 #print axioms DML.RationalSurface.theorem_1_3_case_exhaustion
@@ -394,7 +430,9 @@ import AllSevenTheorems
 #print axioms DML.CurveTargets.char0_to_formalBall_impossible
 #print axioms DML.CurveTargets.integralModel_formalBall_nonvacuous
 #print axioms DML.CurveTargets.integralModel_disc_nonvacuous
+#print axioms DML.CurveTargets.visits_of_dense_of_arithmeticReduction
 #print axioms DML.CurveTargets.curve_targets_normal_schemeDML_of_inputs
+#print axioms DML.ExpandingBridgeClose.SharpLocalReturnInput.discharged_false
 AUDIT_EOF
 
 lean -DwarningAsError=true AuditAllSeven.lean > "$out/all7_axioms.log" 2>&1
@@ -407,7 +445,7 @@ if grep -Ev "^'[^']+' (does not depend on any axioms|depends on axioms: \[propex
 fi
 test "$(grep -c 'axioms' <<< "$report7")" = "$(grep -c '^#print axioms' AuditAllSeven.lean)"
 
-# Kernel replay verification via leanchecker on ALL 1321 modules (including Rapid and AllSevenTheorems).
+# Kernel replay verification via leanchecker on ALL ${#modules[@]} modules (including Rapid, OrderedPreimagesRamification, SplittingCoverGeneralType, ValuationToPencil, FullPaperDML, and AllSevenTheorems).
 for m in "${modules[@]}"; do
     leanchecker -v "$m" > "$out/lc_${m}.log" 2>&1
     echo "PASS $m"

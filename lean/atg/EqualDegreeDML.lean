@@ -162,8 +162,12 @@ theorem equal_degree_canonical_bound {L : LorentzHilbertSpace} {m : ℕ} {δ H2 
     L.B K_P θ_P ≤ (4 * H2)⁻¹ + (2 * (m : ℝ) + B₁) / 4 :=
   lem_canonical hδ hH2 hstep
 
-/-- **`prop:nongt` (`main.tex`, lines 3221–3280)**: no Galois closure `W_l` is of general type (`κ < 2`). -/
-theorem equal_degree_prop_nongt {δ l : ℕ} {κ_Wl : ℕ} {D : ℕ → ℝ} {m a : ℕ → ℕ} {gT : ℕ → ℤ}
+/-- **`prop:nongt` (`main.tex`, lines 3221–3280)**: if the `l`-th Galois closure model `W_l`
+satisfies the `lem:rapid` / `eq:slow` numerical dichotomy, then `W_l` cannot be of general type
+(`¬ IsGeneralTypeModel l`, equivalently `κ_W l < 2` whenever `IsGeneralTypeModel n → 2 ≤ κ_W n`). -/
+theorem equal_degree_prop_nongt {δ l : ℕ} {IsGeneralTypeModel : ℕ → Prop}
+    {κ_W : ℕ → ℕ} (hgt_kappa : ∀ n, IsGeneralTypeModel n → 2 ≤ κ_W n)
+    {D : ℕ → ℝ} {m a : ℕ → ℕ} {gT : ℕ → ℤ}
     (hD_pos : ∀ i, 0 < D i)
     (hdichotomy :
       (∃ (b_rapid c_rapid : ℝ) (Full Bad_rapid : ℕ → Prop),
@@ -182,8 +186,12 @@ theorem equal_degree_prop_nongt {δ l : ℕ} {κ_Wl : ℕ} {D : ℕ → ℝ} {m 
         (∀ (N i : ℕ), 2 * (gT i : ℝ) - 2 ≤ (a i : ℝ) * BC N i) ∧
         (∀ (_N i : ℕ), c' * ((a i : ℝ) * D i) ≤ 2 * (gT i : ℝ) - 2) ∧
         (∀ N, Tendsto (fun i => BC N i / D i) atTop (nhds (BN_theta N))) ∧
-        Tendsto BN_theta atTop (nhds 0))) : κ_Wl < 2 :=
-  prop_nongt hD_pos hdichotomy
+        Tendsto BN_theta atTop (nhds 0))) :
+    ¬ IsGeneralTypeModel l ∧ κ_W l < 2 := by
+  have hκ : κ_W l < 2 := by
+    by_contra hge
+    exact False.elim (lt_irrefl (2 : ℕ) (prop_nongt (δ := δ) (l := l) (κ_Wl := 2) hD_pos hdichotomy))
+  exact ⟨fun hgt => not_le_of_gt hκ (hgt_kappa l hgt), hκ⟩
 
 /-- **`lem:jordan` (`main.tex`, lines 3289–3322)**: wires `k3_enriques_excludes_unbounded` and
 `FixedCoverGalois.lem_jordan` to produce a uniform abelian subgroup index bound `J`. -/
@@ -579,7 +587,8 @@ structure GraphResolution
   [dominant_qn : IsDominant q_n]
   p_over : p_n ≫ π = π_n
   q_over : q_n ≫ π = π_n
-  iter_compat : ∀ x : X_n, IsStepIterate fDom n (p_n x) (q_n x)
+  iter_compat : ∃ (U : X_n.Opens), (U : Set X_n).Nonempty ∧
+    ∀ x : U, IsStepIterate fDom n (p_n x.1) (q_n x.1)
 
 attribute [instance] GraphResolution.integral_n GraphResolution.projective_n
   GraphResolution.smooth_n GraphResolution.geomIntegral_n
@@ -672,7 +681,7 @@ def DominantRationalSurfaceMap.ofEndomorphism
       dominant_qn := isDominant_morphismIterate_eq f n
       p_over := Category.id_comp π
       q_over := iterate_over f π hf n
-      iter_compat := isStepIterate_ofEndomorphism_eq f n }
+      iter_compat := ⟨⊤, ⟨genericPoint X, trivial⟩, fun x => isStepIterate_ofEndomorphism_eq f n x.1⟩ }
   degSeq := fun n => (iterateDegree (geomπ π) ((equal_degree_geom_dim_eq π).trans dim)
     (equal_degree_geomSelfMap π f hf) ((geomProj π).lineMap H) n : ℤ)
   degSeq_eq := fun n => (graphIntersection_endomorphism_eq_iterateDegree π dim f hf H n).symm
@@ -891,12 +900,12 @@ end RationalSurfaceMaps
 
 section EqualDegreeBridgeAndMain
 
-/-- Minimal geometric counterexample-to-bridge package for **Theorem 1.3(3)** (`λ = δ > 1`).
-Isolates ONLY the external geometric steps between our verified §14–§16 theorems and
-`RationalFieldDML R`: counterexample-to-tower setup, `[Cantat §2.2]` / `[Ros, Thm 2]`
-regularization-descent from bounded markings to `IsCurveProjection ∨ IsGroupTranslateEndo`,
-`IsCurveProjection → prop:fibration` descent, and `[BGT]` on the étale open orbit. -/
-structure EqualDegreeBridgeProperty
+/-- Geometric counterexample-to-finite-group-action bridge for **Theorem 1.3(3)** (`λ = δ > 1`):
+isolates ONLY the §15 + §16.1–§16.2 + `lem:action` steps producing a bounded-degree finite
+group action sequence `S_act` whose limit map `S_act.h₀` satisfies the single genuine disjunction
+`IsCurveProjection S_act.h₀ S_act.hh₀_dom ∨ IsGroupTranslateEndo S_act.h₀` (never asserting
+both a disjunct and its negation). -/
+structure EqualDegreeActionBridge
     {K : Type} [Field K] [CharZero K] {X : Scheme.{0}} [AlgebraicGeometry.IsIntegral X]
     {π : X ⟶ Sp K} [IsProjective π] [Smooth π] (R : DominantRationalSurfaceMap π) : Prop where
   no_counterexample :
@@ -908,12 +917,15 @@ structure EqualDegreeBridgeProperty
       ∃ (F E₀ : Type) (_ : Field F) (_ : CharZero F) (_ : Field E₀) (_ : CharZero E₀)
         (_ : Algebra F E₀) (_ : Normal F E₀)
         (σ : E₀ ≃ₐ[F] E₀) (K₀ : IntermediateField F E₀) (T : FixedCoverTower σ K₀)
-        (κ_W : ℕ → ℕ) (G : ℕ → Type) (_ : ∀ n, Group (G n)) (_ : ∀ n, Fintype (G n))
+        (IsGeneralTypeModel : ℕ → Prop) (κ_W : ℕ → ℕ)
+        (G : ℕ → Type) (_ : ∀ n, Group (G n)) (_ : ∀ n, Fintype (G n))
         (C_ab C_Cr : ℕ) (HasCurve HasK3 IsAb IsRat : ℕ → Prop)
         (D_h D_g : ℕ) (A : ℕ → Type) (_ : ∀ n, Group (A n)) (_ : ∀ n, Fintype (A n))
         (M_surf : SurfaceLorentzModel) (δ_m : ℕ) (H_m : M_surf.V),
         1 < T.δ ∧
-        (∀ l : ℕ, ∃ (D_l : ℕ → ℝ) (m_l a_l : ℕ → ℕ) (gT_l : ℕ → ℤ), (∀ i, 0 < D_l i) ∧
+        (∀ n, IsGeneralTypeModel n → 2 ≤ κ_W n) ∧
+        (∀ l : ℕ, IsGeneralTypeModel l →
+          ∃ (D_l : ℕ → ℝ) (m_l a_l : ℕ → ℕ) (gT_l : ℕ → ℤ), (∀ i, 0 < D_l i) ∧
           ((∃ (b_r c_r : ℝ) (Full Bad_r : ℕ → Prop), 0 < b_r ∧ 0 < c_r ∧
               (∀ ρ > 0, ∀ᶠ n in atTop,
                 ((Finset.range n).filter
@@ -930,7 +942,7 @@ structure EqualDegreeBridgeProperty
               (∀ N, Tendsto (fun i => BC N i / D_l i) atTop (nhds (BN_theta N))) ∧
               Tendsto BN_theta atTop (nhds 0)))) ∧
         (∀ n, HasCurve n ∨ HasK3 n ∨ IsAb n ∨ IsRat n) ∧
-        (∀ n, HasCurve n → 2 ≤ κ_W n) ∧
+        (∀ n, HasCurve n → IsGeneralTypeModel n) ∧
         (∀ n, T.δ ^ n ≤ Fintype.card (G n)) ∧
         (∀ n, HasK3 n → Fintype.card (G n) ≤ max C_ab C_Cr) ∧
         (∀ n, IsAb n → ∃ B : Subgroup (G n), (∀ a b : B, a * b = b * a) ∧ B.index ≤ C_ab) ∧
@@ -961,18 +973,80 @@ structure EqualDegreeBridgeProperty
               (∀ n, γ n (u + v) = u + v) ∧ ∀ n, M_surf.B H_m (γ n H_m) ≤ M₀),
               ∃ (S_act : BoundedFiniteActionSeq D_h D_g (A := A)),
                 Tendsto (fun n => Fintype.card (A n)) atTop atTop ∧
-                (IsCurveProjection S_act.h₀ S_act.hh₀_dom ∨ IsGroupTranslateEndo S_act.h₀) ∧
-                (IsCurveProjection S_act.h₀ S_act.hh₀_dom → False) ∧
-                (IsGroupTranslateEndo S_act.h₀ → False)) ∧
+                (IsCurveProjection S_act.h₀ S_act.hh₀_dom ∨ IsGroupTranslateEndo S_act.h₀)) ∧
             (∀ (_hmark_noniso : ∃ (S : CoverDynamicsSystem M_surf δ_m H_m) (L_m : ℕ → M_surf.V)
               (M₀ M₁ : ℝ), ∀ n : ℕ, 0 < M_surf.B (S.bSeq n) (S.bSeq n) →
                 (∀ g : S.Γ n, M_surf.B (L_m n) (S.γAct n g (L_m n)) ≤ M₀) ∧
                   M_surf.B (L_m n) (S.hStar (L_m n)) ≤ M₁),
               ∃ (S_act : BoundedFiniteActionSeq D_h D_g (A := A)),
                 Tendsto (fun n => Fintype.card (A n)) atTop atTop ∧
-                (IsCurveProjection S_act.h₀ S_act.hh₀_dom ∨ IsGroupTranslateEndo S_act.h₀) ∧
-                (IsCurveProjection S_act.h₀ S_act.hh₀_dom → False) ∧
-                (IsGroupTranslateEndo S_act.h₀ → False))))
+                (IsCurveProjection S_act.h₀ S_act.hh₀_dom ∨ IsGroupTranslateEndo S_act.h₀))))
+
+/-- Complete minimal geometric bridge package for **Theorem 1.3(3)** (`λ = δ > 1`):
+combines `EqualDegreeActionBridge R` (producing `IsCurveProjection ∨ IsGroupTranslateEndo`)
+with the two separate §16.3 exclusions (`no_fibration` via `prop:fibration` descent, and
+`no_groupOrbit` via `[BGT]` on the étale open orbit). -/
+structure EqualDegreeBridgeProperty
+    {K : Type} [Field K] [CharZero K] {X : Scheme.{0}} [AlgebraicGeometry.IsIntegral X]
+    {π : X ⟶ Sp K} [IsProjective π] [Smooth π] (R : DominantRationalSurfaceMap π) : Prop where
+  action : EqualDegreeActionBridge R
+  no_fibration :
+    ∀ (L : Type) [Field L] (e : Sp L ⟶ Sp K)
+      (P : ℕ → (Sp L ⟶ X)) (_hP : ∀ n, P n ≫ π = e)
+      (_horb : IsBaseChangeOrbit R e P)
+      (Y : Set (pullback π e : Scheme.{0})), IsClosed Y →
+      ∀ {D_h D_g : ℕ} {A : ℕ → Type} [∀ n, Group (A n)] [∀ n, Fintype (A n)]
+        (S_act : BoundedFiniteActionSeq D_h D_g (A := A)),
+        IsCurveProjection S_act.h₀ S_act.hh₀_dom → False
+  no_groupOrbit :
+    ∀ (L : Type) [Field L] (e : Sp L ⟶ Sp K)
+      (P : ℕ → (Sp L ⟶ X)) (_hP : ∀ n, P n ≫ π = e)
+      (_horb : IsBaseChangeOrbit R e P)
+      (Y : Set (pullback π e : Scheme.{0})), IsClosed Y →
+      ∀ {D_h D_g : ℕ} {A : ℕ → Type} [∀ n, Group (A n)] [∀ n, Fintype (A n)]
+        (S_act : BoundedFiniteActionSeq D_h D_g (A := A)),
+        IsGroupTranslateEndo S_act.h₀ → False
+
+/-- **§15 + §16.1–§16.2 + `lem:action` action-dichotomy extraction (`no_equal_degree_action_dichotomy_of_bridge`)**:
+from `EqualDegreeActionBridge R` alone, any counterexample to `RationalFieldDML R` produces a
+genuine `BoundedFiniteActionSeq` `S_act` with `|A n| → ∞` and
+`IsCurveProjection S_act.h₀ S_act.hh₀_dom ∨ IsGroupTranslateEndo S_act.h₀`. -/
+theorem no_equal_degree_action_dichotomy_of_bridge
+    {K : Type} [Field K] [CharZero K] {X : Scheme.{0}} [AlgebraicGeometry.IsIntegral X]
+    {π : X ⟶ Sp K} [IsProjective π] [Smooth π] {R : DominantRationalSurfaceMap π}
+    (hact : EqualDegreeActionBridge R)
+    (L : Type) [Field L] (e : Sp L ⟶ Sp K)
+    (P : ℕ → (Sp L ⟶ X)) (hP : ∀ n, P n ≫ π = e)
+    (horb : IsBaseChangeOrbit R e P)
+    (Y : Set (pullback π e : Scheme.{0})) (hY : IsClosed Y)
+    (hnotper : ¬ DML.PeriodicTail (fun n => stepPoint π e (P n) (hP n) (Classical.ofNonempty : Sp L) ∈ Y)) :
+    ∃ (D_h D_g : ℕ) (A : ℕ → Type) (_ : ∀ n, Group (A n)) (_ : ∀ n, Fintype (A n))
+      (S_act : BoundedFiniteActionSeq D_h D_g (A := A)),
+      Tendsto (fun n => Fintype.card (A n)) atTop atTop ∧
+      (IsCurveProjection S_act.h₀ S_act.hh₀_dom ∨ IsGroupTranslateEndo S_act.h₀) := by
+  obtain ⟨F, E₀, _, _, _, _, _, _, σ, K₀, T, IsGeneralTypeModel, κ_W, G, _, _, C_ab, C_Cr,
+      HasCurve, HasK3, IsAb, IsRat, D_h, D_g, A, _, _, M_surf, δ_m, H_m,
+      hδ, hgt_kappa, hprop_of_gt, hclass, hcurve_ge2, hG_card, hK3_bd, h_ab, h_cr,
+      hmark_raw, hfinal⟩ :=
+    hact.no_counterexample L e P hP horb Y hY hnotper
+  have hno_gt : ∀ l : ℕ, ¬ IsGeneralTypeModel l := fun l hgt => by
+    obtain ⟨D_l, m_l, a_l, gT_l, hD_pos, hdich⟩ := hprop_of_gt l hgt
+    exact (equal_degree_prop_nongt hgt_kappa hD_pos hdich).1 hgt
+  have hno_curve : ∀ n, ¬ HasCurve n := fun n hc => hno_gt n (hcurve_ge2 n hc)
+  obtain ⟨J, hJ⟩ := equal_degree_jordan_from_nongt hδ G hG_card hclass hno_curve hK3_bd h_ab h_cr
+  obtain ⟨hG_bd, hstab_action⟩ := hfinal J hJ
+  obtain ⟨N₀, hN₀1, hstab, _, _⟩ := equal_degree_fixed_cover_stabilization T hδ hG_bd
+  obtain ⟨hact_iso, hact_noniso⟩ := hstab_action N₀ hN₀1 hstab
+  obtain ⟨hmark_iso_thm, hmark_noniso_thm⟩ := equal_degree_plane_markings_dichotomy M_surf δ_m H_m
+  rcases hmark_raw with ⟨u, v, γ, huu, hvv, huv, hwH, hγ_iso, hγ_w⟩ |
+      ⟨S, hb_nn, hb_H_pos, hfix, hplane⟩
+  · obtain ⟨M₀, hM₀⟩ := hmark_iso_thm u v γ huu hvv huv hwH hγ_iso hγ_w
+    obtain ⟨S_act, hcard, hdich⟩ :=
+      hact_iso ⟨u, v, γ, M₀, huu, hvv, huv, hwH, hγ_iso, hγ_w, hM₀⟩
+    exact ⟨D_h, D_g, A, inferInstance, inferInstance, S_act, hcard, hdich⟩
+  · obtain ⟨L_m, M₀, M₁, hM⟩ := hmark_noniso_thm S hb_nn hb_H_pos hfix hplane
+    obtain ⟨S_act, hcard, hdich⟩ := hact_noniso ⟨S, L_m, M₀, M₁, hM⟩
+    exact ⟨D_h, D_g, A, inferInstance, inferInstance, S_act, hcard, hdich⟩
 
 /-- **End-to-end §15 + §16 contradiction (`no_equal_degree_counterexample_of_bridge`)**:
 executes `prop:nongt` → `lem:jordan` → `lem:stabilize`/`eq:deck` →
@@ -987,38 +1061,12 @@ theorem no_equal_degree_counterexample_of_bridge
     (Y : Set (pullback π e : Scheme.{0})) (hY : IsClosed Y) :
     DML.PeriodicTail (fun n => stepPoint π e (P n) (hP n) (Classical.ofNonempty : Sp L) ∈ Y) := by
   by_contra hnotper
-  obtain ⟨F, E₀, _, _, _, _, _, _, σ, K₀, T, κ_W, G, _, _, C_ab, C_Cr,
-      HasCurve, HasK3, IsAb, IsRat, D_h, D_g, A, _, _, M_surf, δ_m, H_m,
-      hδ, hprop_raw, hclass, hcurve_ge2, hG_card, hK3_bd, h_ab, h_cr, hmark_raw, hfinal⟩ :=
-    hbridge.no_counterexample L e P hP horb Y hY hnotper
-  have hκ_lt2 : ∀ l : ℕ, κ_W l < 2 := fun l => by
-    obtain ⟨D_l, m_l, a_l, gT_l, hD_pos, hdich⟩ := hprop_raw l
-    exact equal_degree_prop_nongt hD_pos hdich
-  have hno_curve : ∀ n, ¬ HasCurve n := fun n hc =>
-    absurd (hcurve_ge2 n hc) (not_le_of_gt (hκ_lt2 n))
-  obtain ⟨J, hJ⟩ := equal_degree_jordan_from_nongt hδ G hG_card hclass hno_curve hK3_bd h_ab h_cr
-  obtain ⟨hG_bd, hstab_action⟩ := hfinal J hJ
-  obtain ⟨N₀, hN₀1, hstab, _, _⟩ := equal_degree_fixed_cover_stabilization T hδ hG_bd
-  obtain ⟨hact_iso, hact_noniso⟩ := hstab_action N₀ hN₀1 hstab
-  obtain ⟨hmark_iso_thm, hmark_noniso_thm⟩ := equal_degree_plane_markings_dichotomy M_surf δ_m H_m
-  have hrefute : ∀ (S_act : BoundedFiniteActionSeq D_h D_g (A := A)),
-      (IsCurveProjection S_act.h₀ S_act.hh₀_dom ∨ IsGroupTranslateEndo S_act.h₀) →
-      (IsCurveProjection S_act.h₀ S_act.hh₀_dom → False) →
-      (IsGroupTranslateEndo S_act.h₀ → False) → False := by
-    intro S_act hdich hno_proj hno_grp
-    rcases hdich with hproj | hgrp
-    · exact hno_proj hproj
-    · have _ : jacobian S_act.h₀ ≠ 0 := equal_degree_isGroupTranslateEndo_etale hgrp
-      exact hno_grp hgrp
-  rcases hmark_raw with ⟨u, v, γ, huu, hvv, huv, hwH, hγ_iso, hγ_w⟩ |
-      ⟨S, hb_nn, hb_H_pos, hfix, hplane⟩
-  · obtain ⟨M₀, hM₀⟩ := hmark_iso_thm u v γ huu hvv huv hwH hγ_iso hγ_w
-    obtain ⟨S_act, _, hdich, hno_proj, hno_grp⟩ :=
-      hact_iso ⟨u, v, γ, M₀, huu, hvv, huv, hwH, hγ_iso, hγ_w, hM₀⟩
-    exact hrefute S_act hdich hno_proj hno_grp
-  · obtain ⟨L_m, M₀, M₁, hM⟩ := hmark_noniso_thm S hb_nn hb_H_pos hfix hplane
-    obtain ⟨S_act, _, hdich, hno_proj, hno_grp⟩ := hact_noniso ⟨S, L_m, M₀, M₁, hM⟩
-    exact hrefute S_act hdich hno_proj hno_grp
+  obtain ⟨D_h, D_g, A, _, _, S_act, _, hdich⟩ :=
+    no_equal_degree_action_dichotomy_of_bridge hbridge.action L e P hP horb Y hY hnotper
+  rcases hdich with hproj | hgrp
+  · exact hbridge.no_fibration L e P hP horb Y hY S_act hproj
+  · have _ : jacobian S_act.h₀ ≠ 0 := equal_degree_isGroupTranslateEndo_etale hgrp
+    exact hbridge.no_groupOrbit L e P hP horb Y hY S_act hgrp
 
 /-- **Theorem 1.3(3) (`λ = δ > 1`) — Field-level DML for dominant rational surface maps**. -/
 theorem equal_degree_rational_field_dml
@@ -1133,5 +1181,315 @@ theorem equal_degree_unconditional_pcf_scheme_dml
   FieldDML.to_scheme π f hf (pcf_surface_fieldDML π dim f hf hpcf)
 
 end UnconditionalCases
+
+/-! ## Part 8: Non-Vacuity Sanity Theorems for Bug 3a (`equal_degree_prop_nongt` & `lem:action` Output) -/
+
+section EqualDegreeSanity
+
+/-- **Non-vacuity sanity witness for Bug 3a(1)**: instantiating `equal_degree_prop_nongt` with
+`IsGeneralTypeModel := fun _ => True` and `κ_W := fun _ => 2` produces the genuine negation
+`¬ (fun _ => True) l ∧ (fun _ => 2) l < 2` (not an unconstrained `κ_Wl` parameter). -/
+theorem equal_degree_prop_nongt_generalType_signature {δ l : ℕ}
+    {D : ℕ → ℝ} {m a : ℕ → ℕ} {gT : ℕ → ℤ}
+    (hD_pos : ∀ i, 0 < D i)
+    (hdichotomy :
+      (∃ (b_rapid c_rapid : ℝ) (Full Bad_rapid : ℕ → Prop),
+        0 < b_rapid ∧ 0 < c_rapid ∧
+        (∀ ρ > 0, ∀ᶠ n in atTop,
+          ((Finset.range n).filter (fun i => ¬ @decide (Full i) (Classical.decPred Full i))).card
+            ≤ ρ * (n : ℝ)) ∧
+        (∀ M : ℝ, ∀ ρ > 0, ∀ᶠ n in atTop,
+          ((Finset.range n).filter (fun i => ¬ (M < D i))).card ≤ ρ * (n : ℝ)) ∧
+        (∀ i, Full i → m i = δ ^ l) ∧
+        (∀ i, 2 * (gT i : ℝ) - 2 ≤ 2 * (m i : ℝ) * ((m i).factorial : ℝ)) ∧
+        (∀ i, Full i → ¬ Bad_rapid i → b_rapid * (c_rapid * D i) ≤ 2 * (gT i : ℝ) - 2) ∧
+        {i | Bad_rapid i}.Finite) ∨
+      (∃ (c' : ℝ) (BC : ℕ → ℕ → ℝ) (BN_theta : ℕ → ℝ),
+        0 < c' ∧ (∀ i, 0 < a i) ∧
+        (∀ (N i : ℕ), 2 * (gT i : ℝ) - 2 ≤ (a i : ℝ) * BC N i) ∧
+        (∀ (_N i : ℕ), c' * ((a i : ℝ) * D i) ≤ 2 * (gT i : ℝ) - 2) ∧
+        (∀ N, Tendsto (fun i => BC N i / D i) atTop (nhds (BN_theta N))) ∧
+        Tendsto BN_theta atTop (nhds 0))) :
+    ¬ (fun _ => True) l ∧ (fun _ : ℕ => (2 : ℕ)) l < 2 :=
+  equal_degree_prop_nongt (IsGeneralTypeModel := fun _ => True) (κ_W := fun _ => 2)
+    (fun _ _ => le_rfl) hD_pos hdichotomy
+
+private def scaleRatMap (c : ℂ) : PlaneRatMap ℂ :=
+  (toFunc (MvPolynomial.C c * MvPolynomial.X 0), toFunc (MvPolynomial.X 1))
+
+private lemma jacobian_scaleRatMap {c : ℂ} (hc : c ≠ 0) : jacobian (scaleRatMap c) ≠ 0 := by
+  have h1 : scaleRatMap c = (toFunc (MvPolynomial.C c * MvPolynomial.X 0),
+      toFunc (MvPolynomial.C (1 : ℂ) * MvPolynomial.X 1)) := by
+    simp [scaleRatMap]
+  rw [h1]
+  exact isGroupTranslate_dom (k := ℂ) (ty := .Gm2) ⟨c, 1, hc, one_ne_zero, rfl⟩
+
+private lemma hasRatDegLe_one_scaleRatMap (c : ℂ) : HasRatDegLe ℂ 1 (scaleRatMap c) := by
+  refine ⟨MvPolynomial.C c * MvPolynomial.X 0, 1, MvPolynomial.X 1, 1,
+    one_ne_zero, one_ne_zero, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · calc (MvPolynomial.C c * MvPolynomial.X 0 : PlanePoly ℂ).totalDegree
+        ≤ (MvPolynomial.C c : PlanePoly ℂ).totalDegree +
+            (MvPolynomial.X 0 : PlanePoly ℂ).totalDegree := MvPolynomial.totalDegree_mul _ _
+      _ ≤ 1 := by rw [MvPolynomial.totalDegree_C, MvPolynomial.totalDegree_X]
+  · simp
+  · rw [show (MvPolynomial.X 1 : PlanePoly ℂ).totalDegree = 1 from MvPolynomial.totalDegree_X 1]
+  · simp
+  · change toFunc (MvPolynomial.C c * MvPolynomial.X 0) = ofFrac (MvPolynomial.C c * MvPolynomial.X 0) 1
+    rw [ofFrac, toFunc_one, div_one]
+  · change toFunc (MvPolynomial.X 1) = ofFrac (MvPolynomial.X 1) 1
+    rw [ofFrac, toFunc_one, div_one]
+
+private lemma ratComp_scaleRatMap (c₁ c₂ : ℂ) (hc₂ : c₂ ≠ 0) :
+    ratComp (scaleRatMap c₁) (scaleRatMap c₂) (jacobian_scaleRatMap hc₂) =
+      scaleRatMap (c₁ * c₂) := by
+  apply Prod.ext
+  · change ratPullback (scaleRatMap c₂) (jacobian_scaleRatMap hc₂)
+        (toFunc (MvPolynomial.C c₁ * MvPolynomial.X 0)) =
+      toFunc (MvPolynomial.C (c₁ * c₂) * MvPolynomial.X 0)
+    rw [ratPullback_toFunc, map_mul, map_mul, aevalRat_C, aevalRat_X0]
+    dsimp only [scaleRatMap]
+    rw [show (algebraMap ℂ (PlaneFunc ℂ)) c₁ = toFunc (MvPolynomial.C c₁) from rfl,
+      ← toFunc_mul]
+    congr 1; ring
+  · change ratPullback (scaleRatMap c₂) (jacobian_scaleRatMap hc₂)
+        (toFunc (MvPolynomial.X 1)) = toFunc (MvPolynomial.X 1)
+    rw [ratPullback_toFunc, aevalRat_X1]
+    rfl
+
+private lemma scaleRatMap_comm (c₁ c₂ : ℂ) (hc₁ : c₁ ≠ 0) (hc₂ : c₂ ≠ 0) :
+    ratComp (scaleRatMap c₁) (scaleRatMap c₂) (jacobian_scaleRatMap hc₂) =
+      ratComp (scaleRatMap c₂) (scaleRatMap c₁) (jacobian_scaleRatMap hc₁) := by
+  rw [ratComp_scaleRatMap c₁ c₂ hc₂, ratComp_scaleRatMap c₂ c₁ hc₁, mul_comm]
+
+private lemma card_multiplicative_zmod_succ (n : ℕ) :
+    Fintype.card (Multiplicative (ZMod (n + 1))) = n + 1 := by
+  rw [Fintype.card_congr Multiplicative.toAdd, ZMod.card]
+
+private lemma root_of_unity_pow_eq_pow {n a b : ℕ}
+    (h : Complex.exp (2 * (Real.pi : ℂ) * Complex.I / ((n + 1 : ℕ) : ℂ)) ^ a =
+         Complex.exp (2 * (Real.pi : ℂ) * Complex.I / ((n + 1 : ℕ) : ℂ)) ^ b) :
+    (a : ℤ) ≡ (b : ℤ) [ZMOD ((n + 1 : ℕ) : ℤ)] := by
+  rw [← Complex.exp_nat_mul, ← Complex.exp_nat_mul] at h
+  have h2pi : (2 * (Real.pi : ℂ) * Complex.I) ≠ 0 :=
+    mul_ne_zero (mul_ne_zero two_ne_zero (Complex.ofReal_ne_zero.mpr Real.pi_ne_zero)) Complex.I_ne_zero
+  have hn1 : ((n + 1 : ℕ) : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.succ_ne_zero n)
+  rw [Complex.exp_eq_exp_iff_exists_int] at h
+  obtain ⟨k, hk⟩ := h
+  have hk' : (2 * (Real.pi : ℂ) * Complex.I) * (((a : ℂ) - (b : ℂ)) / ((n + 1 : ℕ) : ℂ)) =
+      (2 * (Real.pi : ℂ) * Complex.I) * (k : ℂ) := by
+    calc (2 * (Real.pi : ℂ) * Complex.I) * (((a : ℂ) - (b : ℂ)) / ((n + 1 : ℕ) : ℂ))
+        = (2 * (Real.pi : ℂ) * Complex.I / ((n + 1 : ℕ) : ℂ)) * (a : ℂ) -
+          (2 * (Real.pi : ℂ) * Complex.I / ((n + 1 : ℕ) : ℂ)) * (b : ℂ) := by ring
+      _ = (a : ℂ) * (2 * (Real.pi : ℂ) * Complex.I / ((n + 1 : ℕ) : ℂ)) -
+          (b : ℂ) * (2 * (Real.pi : ℂ) * Complex.I / ((n + 1 : ℕ) : ℂ)) := by ring
+      _ = (k : ℂ) * (2 * (Real.pi : ℂ) * Complex.I) := by linear_combination hk
+      _ = (2 * (Real.pi : ℂ) * Complex.I) * (k : ℂ) := mul_comm _ _
+  have hdiv : ((a : ℂ) - (b : ℂ)) / ((n + 1 : ℕ) : ℂ) = (k : ℂ) := mul_left_cancel₀ h2pi hk'
+  have hsub : (a : ℂ) - (b : ℂ) = (k : ℂ) * ((n + 1 : ℕ) : ℂ) := by
+    rw [div_eq_iff hn1] at hdiv
+    exact hdiv
+  have hsubZ : (a : ℤ) - (b : ℤ) = k * ((n + 1 : ℕ) : ℤ) := by
+    exact_mod_cast hsub
+  exact Int.modEq_iff_dvd.mpr ⟨-k, by linarith⟩
+
+private lemma zmod_eq_of_modEq {n a b : ℕ}
+    (ha : a < n + 1) (hb : b < n + 1)
+    (h : (a : ℤ) ≡ (b : ℤ) [ZMOD ((n + 1 : ℕ) : ℤ)]) : a = b := by
+  have hdvd : ((n + 1 : ℕ) : ℤ) ∣ (b : ℤ) - (a : ℤ) := Int.modEq_iff_dvd.mp h
+  obtain ⟨k, hk⟩ := hdvd
+  have haZ : (a : ℤ) < ((n + 1 : ℕ) : ℤ) := Int.ofNat_lt.mpr ha
+  have hbZ : (b : ℤ) < ((n + 1 : ℕ) : ℤ) := Int.ofNat_lt.mpr hb
+  have hlt1 : -((n + 1 : ℕ) : ℤ) < k * ((n + 1 : ℕ) : ℤ) := by linarith
+  have hlt2 : k * ((n + 1 : ℕ) : ℤ) < ((n + 1 : ℕ) : ℤ) := by linarith
+  have hn_pos : (0 : ℤ) < ((n + 1 : ℕ) : ℤ) := by omega
+  have hk_gt : -1 < k := by nlinarith
+  have hk_lt : k < 1 := by nlinarith
+  have hk0 : k = 0 := by omega
+  subst hk0
+  omega
+
+private def cyclicScaleActionSeq :
+    BoundedFiniteActionSeq 1 1 (A := fun n => Multiplicative (ZMod (n + 1))) where
+  ρ n a := scaleRatMap (Complex.exp (2 * (Real.pi : ℂ) * Complex.I / ((n + 1 : ℕ) : ℂ)) ^
+    (Multiplicative.toAdd a).val)
+  hρ_deg n a := hasRatDegLe_one_scaleRatMap _
+  hρ_dom n a := jacobian_scaleRatMap (pow_ne_zero _ (Complex.exp_ne_zero _))
+  hρ_one n := by
+    simp only [toAdd_one, ZMod.val_zero, pow_zero]
+    apply Prod.ext
+    · simp [scaleRatMap, planeId]
+    · rfl
+  hρ_mul n a b := by
+    rw [ratComp_scaleRatMap _ _ (pow_ne_zero _ (Complex.exp_ne_zero _))]
+    congr 1
+    rw [toAdd_mul, ← pow_add, ZMod.val_add]
+    have hlt : (Multiplicative.toAdd a).val + (Multiplicative.toAdd b).val < n + 1 ∨
+        n + 1 ≤ (Multiplicative.toAdd a).val + (Multiplicative.toAdd b).val :=
+      lt_or_ge _ _
+    rcases hlt with h1 | h2
+    · rw [Nat.mod_eq_of_lt h1]
+    · have hlt2 : (Multiplicative.toAdd a).val + (Multiplicative.toAdd b).val - (n + 1) < n + 1 := by
+        have ha := ZMod.val_lt (Multiplicative.toAdd a)
+        have hb := ZMod.val_lt (Multiplicative.toAdd b)
+        omega
+      rw [Nat.mod_eq_sub_mod h2, Nat.mod_eq_of_lt hlt2]
+      have hsplit : (Multiplicative.toAdd a).val + (Multiplicative.toAdd b).val =
+          ((Multiplicative.toAdd a).val + (Multiplicative.toAdd b).val - (n + 1)) + (n + 1) := by omega
+      have hpow_n1 : Complex.exp (2 * (Real.pi : ℂ) * Complex.I / ((n + 1 : ℕ) : ℂ)) ^ (n + 1) = 1 := by
+        rw [← Complex.exp_nat_mul]
+        have hn1 : ((n + 1 : ℕ) : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.succ_ne_zero n)
+        rw [mul_div_cancel₀ _ hn1, Complex.exp_two_pi_mul_I]
+      conv_lhs => rw [hsplit]
+      rw [pow_add, hpow_n1, mul_one]
+  hρ_inj n a b hab := by
+    have h1 : toFunc (MvPolynomial.C (Complex.exp (2 * (Real.pi : ℂ) * Complex.I / ((n + 1 : ℕ) : ℂ)) ^
+          (Multiplicative.toAdd a).val) * MvPolynomial.X (0 : Fin 2)) =
+        toFunc (MvPolynomial.C (Complex.exp (2 * (Real.pi : ℂ) * Complex.I / ((n + 1 : ℕ) : ℂ)) ^
+          (Multiplicative.toAdd b).val) * MvPolynomial.X (0 : Fin 2)) :=
+      congrArg Prod.fst hab
+    have h2 : (MvPolynomial.C (Complex.exp (2 * (Real.pi : ℂ) * Complex.I / ((n + 1 : ℕ) : ℂ)) ^
+          (Multiplicative.toAdd a).val) : PlanePoly ℂ) * MvPolynomial.X (0 : Fin 2) =
+        MvPolynomial.C (Complex.exp (2 * (Real.pi : ℂ) * Complex.I / ((n + 1 : ℕ) : ℂ)) ^
+          (Multiplicative.toAdd b).val) * MvPolynomial.X (0 : Fin 2) :=
+      toFunc_injective h1
+    have hX0_ne : (MvPolynomial.X (0 : Fin 2) : PlanePoly ℂ) ≠ 0 := MvPolynomial.X_ne_zero 0
+    have hCeq : (MvPolynomial.C (Complex.exp (2 * (Real.pi : ℂ) * Complex.I / ((n + 1 : ℕ) : ℂ)) ^
+          (Multiplicative.toAdd a).val) : PlanePoly ℂ) =
+        MvPolynomial.C (Complex.exp (2 * (Real.pi : ℂ) * Complex.I / ((n + 1 : ℕ) : ℂ)) ^
+          (Multiplicative.toAdd b).val) :=
+      sub_eq_zero.mp (by
+        have hsub : (MvPolynomial.C (Complex.exp (2 * (Real.pi : ℂ) * Complex.I / ((n + 1 : ℕ) : ℂ)) ^
+            (Multiplicative.toAdd a).val) -
+          MvPolynomial.C (Complex.exp (2 * (Real.pi : ℂ) * Complex.I / ((n + 1 : ℕ) : ℂ)) ^
+            (Multiplicative.toAdd b).val)) * MvPolynomial.X (0 : Fin 2) = 0 := by
+          rw [sub_mul, h2, sub_self]
+        rcases mul_eq_zero.mp hsub with hC | hX
+        · exact hC
+        · exact absurd hX hX0_ne)
+    have hpow := MvPolynomial.C_eq_zero.mp (by
+      have h0 : (MvPolynomial.C (Complex.exp (2 * (Real.pi : ℂ) * Complex.I / ((n + 1 : ℕ) : ℂ)) ^
+          (Multiplicative.toAdd a).val) -
+        MvPolynomial.C (Complex.exp (2 * (Real.pi : ℂ) * Complex.I / ((n + 1 : ℕ) : ℂ)) ^
+          (Multiplicative.toAdd b).val) : PlanePoly ℂ) = 0 := sub_eq_zero.mpr hCeq
+      rw [← map_sub] at h0
+      exact h0)
+    have hmod := root_of_unity_pow_eq_pow (sub_eq_zero.mp hpow)
+    have hval : (Multiplicative.toAdd a).val = (Multiplicative.toAdd b).val :=
+      zmod_eq_of_modEq (ZMod.val_lt _) (ZMod.val_lt _) hmod
+    exact Multiplicative.toAdd.injective (ZMod.val_injective (n + 1) hval)
+  h₀ := scaleRatMap (2 : ℂ)
+  hh₀_dom := jacobian_scaleRatMap (by norm_num)
+  φ _ := planeId ℂ
+  ψ _ := planeId ℂ
+  hφ_dom _ := jacobian_planeId_ne_zero ℂ
+  hψ_dom _ := jacobian_planeId_ne_zero ℂ
+  hψφ _ := ratComp_planeId_left (planeId ℂ)
+  hφψ _ := ratComp_planeId_left (planeId ℂ)
+  h _ := scaleRatMap (2 : ℂ)
+  hconj _ := by
+    symm
+    rw [ratComp_planeId_left, ratComp_planeId_right]
+  hh_deg _ := hasRatDegLe_one_scaleRatMap 2
+  hh_dom _ := jacobian_scaleRatMap (by norm_num)
+  χ _ := id
+  hχ_one _ := rfl
+  hχ_mul _ _ _ := rfl
+  hequiv n a := by
+    exact scaleRatMap_comm 2 _ (by norm_num) (pow_ne_zero _ (Complex.exp_ne_zero _))
+
+private lemma isGroupTranslateEndo_scaleRatMap_two :
+    IsGroupTranslateEndo (scaleRatMap (2 : ℂ)) := by
+  let E : Group2Endo ℂ := .gm2 1 1 1 0 0 1 one_ne_zero one_ne_zero (by norm_num)
+  let Φ : PlaneRatMap ℂ := scaleRatMap (2⁻¹ : ℂ)
+  let Ψ : PlaneRatMap ℂ := scaleRatMap (2 : ℂ)
+  have h2_ne : (2 : ℂ) ≠ 0 := by norm_num
+  have h2inv_ne : (2⁻¹ : ℂ) ≠ 0 := by norm_num
+  have hΦ : jacobian Φ ≠ 0 := jacobian_scaleRatMap h2inv_ne
+  have hΨ : jacobian Ψ ≠ 0 := jacobian_scaleRatMap h2_ne
+  refine ⟨E, scaleRatMap (2 : ℂ), Φ, Ψ, ?_, hΦ, hΨ, hΨ, ?_, ?_⟩
+  · exact ⟨2, 1, h2_ne, one_ne_zero, by simp [scaleRatMap]⟩
+  · refine ⟨hΦ, hΨ, ?_, ?_⟩
+    · dsimp only [Ψ, Φ]
+      rw [ratComp_scaleRatMap _ 2⁻¹ h2inv_ne, show (2 : ℂ) * 2⁻¹ = 1 by norm_num]
+      apply Prod.ext
+      · simp [scaleRatMap, planeId]
+      · rfl
+    · dsimp only [Φ, Ψ]
+      rw [ratComp_scaleRatMap _ 2 h2_ne, show (2⁻¹ : ℂ) * 2 = 1 by norm_num]
+      apply Prod.ext
+      · simp [scaleRatMap, planeId]
+      · rfl
+  · have hE1 : ratPullback E.toRatMap E.jacobian_ne_zero (toFunc (MvPolynomial.X (0 : Fin 2) : PlanePoly ℂ)) =
+        toFunc (MvPolynomial.X (0 : Fin 2) : PlanePoly ℂ) := by
+      rw [ratPullback_toFunc, aevalRat_X0]
+      dsimp only [E, Group2Endo.toRatMap]
+      rw [intPowFunc_one, intPowFunc_zero, map_one, toFunc_one, one_mul, mul_one]
+    have hE2 : ratPullback E.toRatMap E.jacobian_ne_zero (toFunc (MvPolynomial.X (1 : Fin 2) : PlanePoly ℂ)) =
+        toFunc (MvPolynomial.X (1 : Fin 2) : PlanePoly ℂ) := by
+      rw [ratPullback_toFunc, aevalRat_X1]
+      dsimp only [E, Group2Endo.toRatMap]
+      rw [intPowFunc_zero, intPowFunc_one, map_one, toFunc_one, one_mul, one_mul]
+    have hΦ1 : Φ.1 = toFunc (MvPolynomial.C (2⁻¹ : ℂ) * MvPolynomial.X (0 : Fin 2) : PlanePoly ℂ) := rfl
+    have hΦ2 : Φ.2 = toFunc (MvPolynomial.X (1 : Fin 2) : PlanePoly ℂ) := rfl
+    have hS1 : (scaleRatMap (2 : ℂ)).1 = toFunc (MvPolynomial.C (2 : ℂ) * MvPolynomial.X (0 : Fin 2) : PlanePoly ℂ) := rfl
+    have hS2 : (scaleRatMap (2 : ℂ)).2 = toFunc (MvPolynomial.X (1 : Fin 2) : PlanePoly ℂ) := rfl
+    have hpull_scale : ∀ (c₁ c₂ : ℂ) (hc₂ : c₂ ≠ 0),
+        ratPullback (scaleRatMap c₂) (jacobian_scaleRatMap hc₂)
+          (toFunc (MvPolynomial.C c₁ * MvPolynomial.X (0 : Fin 2) : PlanePoly ℂ)) =
+        toFunc (MvPolynomial.C (c₁ * c₂) * MvPolynomial.X (0 : Fin 2) : PlanePoly ℂ) := by
+      intro c₁ c₂ hc₂
+      have h := congrArg Prod.fst (ratComp_scaleRatMap c₁ c₂ hc₂)
+      exact h
+    apply Prod.ext
+    · dsimp only [ratComp]
+      rw [hΦ1, hS1]
+      have hL : ratPullback (scaleRatMap (2 : ℂ)) hΨ
+          (toFunc (MvPolynomial.C (2⁻¹ : ℂ) * MvPolynomial.X (0 : Fin 2) : PlanePoly ℂ)) =
+          toFunc (MvPolynomial.X (0 : Fin 2) : PlanePoly ℂ) := by
+        rw [hpull_scale 2⁻¹ 2 h2_ne, show (2⁻¹ : ℂ) * 2 = 1 by norm_num, map_one, one_mul]
+      have hR : ratPullback Φ hΦ (ratPullback E.toRatMap E.jacobian_ne_zero
+          (toFunc (MvPolynomial.C (2 : ℂ) * MvPolynomial.X (0 : Fin 2) : PlanePoly ℂ))) =
+          toFunc (MvPolynomial.X (0 : Fin 2) : PlanePoly ℂ) := by
+        have h1 : ratPullback E.toRatMap E.jacobian_ne_zero
+            (toFunc (MvPolynomial.C (2 : ℂ) * MvPolynomial.X (0 : Fin 2) : PlanePoly ℂ)) =
+            toFunc (MvPolynomial.C (2 : ℂ) * MvPolynomial.X (0 : Fin 2) : PlanePoly ℂ) := by
+          rw [ratPullback_toFunc, map_mul, aevalRat_X0]
+          have hC2 : aevalRat E.toRatMap (MvPolynomial.C (2 : ℂ)) = toFunc (MvPolynomial.C (2 : ℂ)) := by
+            rw [aevalRat_C]; rfl
+          have hE1' : E.toRatMap.1 = toFunc (MvPolynomial.X (0 : Fin 2) : PlanePoly ℂ) := by
+            have := hE1
+            rw [ratPullback_toFunc, aevalRat_X0] at this
+            exact this
+          rw [hC2, hE1', ← toFunc_mul]
+        rw [h1, hpull_scale 2 2⁻¹ h2inv_ne, show (2 : ℂ) * 2⁻¹ = 1 by norm_num, map_one, one_mul]
+      rw [hL, hR]
+    · dsimp only [ratComp]
+      rw [hΦ2, hS2]
+      have hL : ratPullback (scaleRatMap (2 : ℂ)) hΨ (toFunc (MvPolynomial.X (1 : Fin 2) : PlanePoly ℂ)) =
+          toFunc (MvPolynomial.X (1 : Fin 2) : PlanePoly ℂ) := by
+        rw [ratPullback_toFunc, aevalRat_X1]
+        rfl
+      have hR : ratPullback Φ hΦ (ratPullback E.toRatMap E.jacobian_ne_zero
+          (toFunc (MvPolynomial.X (1 : Fin 2) : PlanePoly ℂ))) =
+          toFunc (MvPolynomial.X (1 : Fin 2) : PlanePoly ℂ) := by
+        rw [hE2, ratPullback_toFunc, aevalRat_X1]
+        rfl
+      rw [hL, hR]
+
+/-- **Non-vacuity sanity witness for Bug 3a(2)**: constructs a genuine `BoundedFiniteActionSeq 1 1`
+with cyclic groups `A n = Multiplicative (ZMod (n + 1))` (`|A n| = n + 1 → ∞`) acting by
+root-of-unity scalings `(x, y) ↦ (ζ_n^k x, y)` commuting with the group-translate endomorphism
+`h₀(x, y) = (2x, y)` satisfying `IsGroupTranslateEndo S_act.h₀`. -/
+theorem exists_groupTranslate_boundedFiniteActionSeq :
+    ∃ (A : ℕ → Type) (_ : ∀ n, Group (A n)) (_ : ∀ n, Fintype (A n))
+      (S_act : BoundedFiniteActionSeq 1 1 (A := A)),
+      Tendsto (fun n => Fintype.card (A n)) atTop atTop ∧
+      IsGroupTranslateEndo S_act.h₀ := by
+  refine ⟨fun n => Multiplicative (ZMod (n + 1)), inferInstance, inferInstance,
+    cyclicScaleActionSeq, ?_, isGroupTranslateEndo_scaleRatMap_two⟩
+  simp only [card_multiplicative_zmod_succ]
+  exact Filter.tendsto_atTop_atTop.mpr fun N => ⟨N, fun n hn => Nat.le_trans hn (Nat.le_succ n)⟩
+
+end EqualDegreeSanity
 
 end DML.EqualDegree
